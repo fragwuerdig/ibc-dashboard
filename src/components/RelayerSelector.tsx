@@ -6,8 +6,6 @@ import {
 } from "@/components/ui/accordion"
 import { RELAYERS } from "@/lib/config";
 import { useSelectedRelayer } from "@/providers/SelectedRelayerProvider";
-import { set } from "date-fns";
-import { se } from "date-fns/locale";
 import { useState } from "react";
 
 export function RelayerSelector() {

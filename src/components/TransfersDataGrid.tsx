@@ -1,16 +1,13 @@
-import { use, useEffect, useState } from "react"
+import { useEffect, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Input } from "@/components/ui/input"
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select"
 import { Button } from "@/components/ui/button"
-import { Calendar } from "lucide-react"
 import { motion } from "framer-motion"
 import { fetchTransfers, type TransferResponse } from "@/lib/queries"
 import { coinConfigForDenom, dateRangeToTimestamps, ellipsizeTxId, formatNumber } from "@/lib/utils"
 import LoadingAnimate from "./LoadingAnimate"
 import { DateRangePicker } from "./DateRangePicker"
-import { set } from "date-fns"
 import { CHAINS } from "@/lib/config"
 import InfoTooltip from "./InfoTooltip"
 import NavigateExplorerButton from "./NavigateExplorerButton"
@@ -22,7 +19,7 @@ const SELECTABLE_CHAINS = [
 
 export default function TransactionsDataGrid() {
   
-  const [pageSize, setPageSize] = useState(10)
+  const [pageSize, _setPageSize] = useState(10)
   const [page, setPage] = useState(0)
   const [fetchPage, setFetchPage] = useState(0)
   const [fetchMore, setFetchMore] = useState(0)
@@ -32,7 +29,6 @@ export default function TransactionsDataGrid() {
   const [fromChain, setFromChain] = useState<string | undefined>(undefined)
   const [toChain, setToChain] = useState<string | undefined>(undefined)
   
-  const [search, setSearch] = useState("")
   const [loading, setLoading] = useState(false)
   
   const [transactions, setTransactions] = useState<TransferResponse[]>([]);
@@ -80,7 +76,6 @@ export default function TransactionsDataGrid() {
   const handleReset = async () => {
     setFromChain(undefined);
     setToChain(undefined);
-    setSearch("");
     setFetchPage(0);
     setDateRange({});
     setLoading(true);

@@ -1,11 +1,11 @@
 import { ResponsivePie } from '@nivo/pie'
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { fetchNumRelayedTransactions } from '@/lib/queries'
 import { useSelectedRelayer } from '@/providers/SelectedRelayerProvider';
 import { RELAYERS } from '@/lib/config';
-import { Info } from 'lucide-react';
 import InfoTooltip from './InfoTooltip';
+import LoadingAnimate from './LoadingAnimate';
 
 
 export default function TransactionTypesPies() {
@@ -65,7 +65,7 @@ export default function TransactionTypesPies() {
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <div
+        {loading ? <LoadingAnimate className="min-h-80" /> : <div
           style={{
             display: 'flex',
             flexDirection: 'column',
@@ -98,7 +98,7 @@ export default function TransactionTypesPies() {
               <div style={{ marginTop: 8, fontSize: 14, fontWeight: 500 }}>{d.label}</div>
             </div>
           ))}
-        </div>
+        </div>}
       </CardContent>
     </Card>
   )

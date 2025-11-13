@@ -1,16 +1,13 @@
-import { use, useEffect, useState } from "react"
+import { useEffect, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Input } from "@/components/ui/input"
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select"
 import { Button } from "@/components/ui/button"
-import { Calendar, Info } from "lucide-react"
 import { motion } from "framer-motion"
-import { fetchTransactions, fetchTransfers, type TransactionResponse, type TransferResponse } from "@/lib/queries"
-import { coinConfigForDenom, dateRangeToTimestamps, ellipsizeTxId, formatNumber } from "@/lib/utils"
+import { fetchTransactions, type TransactionResponse } from "@/lib/queries"
+import { dateRangeToTimestamps, ellipsizeTxId } from "@/lib/utils"
 import LoadingAnimate from "./LoadingAnimate"
 import { DateRangePicker } from "./DateRangePicker"
-import { set } from "date-fns"
 import { CHAINS, RELAYERS } from "@/lib/config"
 import { useSelectedRelayer } from "@/providers/SelectedRelayerProvider"
 import InfoTooltip from "./InfoTooltip"
@@ -23,7 +20,7 @@ const SELECTABLE_CHAINS = [
 
 export default function TransactionsDataGrid() {
   
-  const [pageSize, setPageSize] = useState(10)
+  const [pageSize, _setPageSize] = useState(10)
   const [page, setPage] = useState(0)
   const [fetchPage, setFetchPage] = useState(0)
   const [fetchMore, setFetchMore] = useState(0)

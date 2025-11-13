@@ -1,11 +1,9 @@
-import React, { use } from 'react'
+import React from 'react'
 import { ResponsiveBar } from '@nivo/bar'
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
 import { fetchDailyBinnedTransactions } from '@/lib/queries'
 import LoadingAnimate from './LoadingAnimate'
-import { formatNumber } from '@/lib/utils'
 import { useSelectedRelayer } from '@/providers/SelectedRelayerProvider'
-import { se } from 'date-fns/locale'
 import { RELAYERS } from '@/lib/config'
 import InfoTooltip from './InfoTooltip'
 
@@ -112,7 +110,6 @@ export const BinnedTransactions: React.FC<BinnedChartProps> = () => {
                         enableLabel={false}
                         enableGridY={false}
                         theme={{
-                            textColor: 'var(--foreground)',
                             tooltip: { container: { background: 'var(--background)', color: 'var(--foreground)' } },
                             axis: {
                                 ticks: {
