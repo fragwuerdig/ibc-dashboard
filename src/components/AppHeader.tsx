@@ -95,9 +95,19 @@ export function AppHeader() {
                                 </button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="w-40">
-                                <DropdownMenuItem>Transactions</DropdownMenuItem>
-                                <DropdownMenuItem>Analytics</DropdownMenuItem>
-                                <DropdownMenuItem>About</DropdownMenuItem>
+                                {selectableNavItems.map((item) => (
+                                    <DropdownMenuItem
+                                        key={item.key}
+                                        className={`cursor-pointer ${
+                                            selectedNavItem?.key === item.key
+                                                ? "font-semibold"
+                                                : "text-muted-foreground hover:text-foreground"
+                                        }`}
+                                        onClick={() => setSelectedNavKey(item.key)}
+                                    >
+                                        {item.name}
+                                    </DropdownMenuItem>
+                                ))}
                             </DropdownMenuContent>
                         </DropdownMenu>
                     </div>
