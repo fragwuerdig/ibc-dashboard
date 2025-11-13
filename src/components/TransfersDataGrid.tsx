@@ -138,7 +138,7 @@ export default function TransactionsDataGrid() {
               <TableHeader>
                 <TableRow>
                   <TableHead className="pl-6">Coin</TableHead>
-                  <TableHead>Amount</TableHead>
+                  <TableHead className="pl-6">Amount</TableHead>
                   <TableHead>Init TX</TableHead>
                   <TableHead>From Chain</TableHead>
                   <TableHead>Status</TableHead>
@@ -165,7 +165,8 @@ export default function TransactionsDataGrid() {
                               <p className="font-semibold">{coinCfg?.symbol}</p>
                             </div>
                           </TableCell>
-                          <TableCell>{formatNumber(Number(tx.amount), coinCfg.decimals)}</TableCell>
+                          <TableCell className="pl-6">
+                            {formatNumber(Number(tx.amount), coinCfg.decimals)}</TableCell>
                           <TableCell>
                             <div className="flex flex-row gap-1 items-center">
                               <NavigateExplorerButton tx={tx.from_tx || ""} chain={tx.from_chain} />
