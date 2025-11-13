@@ -42,8 +42,7 @@ const InfoTooltip: React.FC<InfoTooltipProps> = ({ info, size = 18 }) => {
                     style={{
                         position: 'absolute',
                         top: '120%',
-                        left: '50%',
-                        transform: 'translateX(-50%)',
+                        right: '0%',
                         background: 'var(--background)',
                         color: 'var(--foreground)',
                         padding: '8px 12px',
@@ -51,7 +50,7 @@ const InfoTooltip: React.FC<InfoTooltipProps> = ({ info, size = 18 }) => {
                         boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
                         zIndex: 100,
                         minWidth: '120px',
-                        maxWidth: '200px',
+                        maxWidth: '250px',
                         width: 'max-content',
                         fontSize: '14px',
                         whiteSpace: 'pre-line',
