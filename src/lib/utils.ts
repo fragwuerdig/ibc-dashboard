@@ -1,0 +1,67 @@
+import { clsx, type ClassValue } from "clsx"
+import { twMerge } from "tailwind-merge"
+import { DENOMS, type CoinConfig } from "./config";
+
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs))
+}
+
+export function ellipsizeTxId(txId: string | null, startLength = 6, endLength = 6): string {
+  if (!txId) return "-";
+  if (txId.length <= startLength + endLength) return txId;
+  return `${txId.slice(0, startLength)}...${txId.slice(-endLength)}`;
+}
+
+export function baseDenom(denom: string) {
+    const parts = denom.split("/");
+    return parts[parts.length - 1];
+}
+
+export function coinConfigForDenom(denom: string): CoinConfig{
+    const base = baseDenom(denom);
+    const lookup = DENOMS[base];
+    if (lookup) {
+        return lookup;
+    }
+    return {
+        symbol: base.toUpperCase(),
+        decimals: 6,
+        name: base,
+        icon: "/assets/denoms/unknown.png",
+    };
+}
+
+export function formatNumber(num: number, p: number): string {
+  const scaled = num / Math.pow(10, p);
+  let suffix = '';
+  let value = scaled;
+
+  if (Math.abs(scaled) >= 1e12) {
+    value = scaled / 1e12;
+    suffix = 'T';
+  } else if (Math.abs(scaled) >= 1e9) {
+    value = scaled / 1e9;
+    suffix = 'B';
+  } else if (Math.abs(scaled) >= 1e6) {
+    value = scaled / 1e6;
+    suffix = 'M';
+  } else if (Math.abs(scaled) >= 1e3) {
+    value = scaled / 1e3;
+    suffix = 'k';
+  }
+
+  return `${parseFloat(value.toFixed(2))}${suffix}`;
+}
+
+export function dateRangeToTimestamps(range: { from: Date; to: Date }): { from?: number; to?: number } {
+
+  const fromMidnight = new Date(range.from);
+  fromMidnight.setHours(0, 0, 0, 0);
+  const fromTimestamp = fromMidnight.getTime();
+
+  const toMidnight = new Date(range.to);
+  toMidnight.setHours(23, 59, 59, 999);
+  const toTimestamp = toMidnight.getTime();
+
+  return { from: fromTimestamp / 1000, to: toTimestamp / 1000 };
+}
