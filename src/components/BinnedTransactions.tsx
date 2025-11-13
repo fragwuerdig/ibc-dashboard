@@ -5,7 +5,7 @@ import { fetchDailyBinnedTransactions } from '@/lib/queries'
 import LoadingAnimate from './LoadingAnimate'
 import { useSelectedRelayer } from '@/providers/SelectedRelayerProvider'
 import { RELAYERS } from '@/lib/config'
-import InfoTooltip from './InfoTooltip'
+import { InfoTooltip } from './InfoTooltip'
 
 type BinnedChartProps = {
     today?: Date

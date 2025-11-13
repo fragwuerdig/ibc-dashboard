@@ -9,7 +9,7 @@ import { coinConfigForDenom, dateRangeToTimestamps, ellipsizeTxId, formatNumber 
 import LoadingAnimate from "./LoadingAnimate"
 import { DateRangePicker } from "./DateRangePicker"
 import { CHAINS } from "@/lib/config"
-import InfoTooltip from "./InfoTooltip"
+import { InfoTooltip } from "./InfoTooltip"
 import NavigateExplorerButton from "./NavigateExplorerButton"
 
 const SELECTABLE_CHAINS = [

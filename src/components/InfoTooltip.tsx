@@ -1,67 +1,43 @@
-import React, { useState } from 'react';
+import {
+  Popover,
+  PopoverTrigger,
+  PopoverContent,
+} from "@/components/ui/popover";
 
 type InfoTooltipProps = {
-    info: React.ReactNode;
-    size?: number;
+  info: React.ReactNode;
+  size?: number;
 };
 
-const InfoTooltip: React.FC<InfoTooltipProps> = ({ info, size = 18 }) => {
-    const [visible, setVisible] = useState(false);
-
-    return (
-        <span
-            style={{ position: 'relative', display: 'inline-block' }}
-            onMouseEnter={() => setVisible(true)}
-            onMouseLeave={() => setVisible(false)}
-            tabIndex={0}
-            aria-label="Show info"
-        >
-            <svg
-                width={size}
-                height={size}
-                viewBox="0 0 24 24"
-                fill="none"
-                style={{ cursor: 'pointer', verticalAlign: 'middle' }}
-                aria-hidden="true"
+export function InfoTooltip({ info, size = 18 }: InfoTooltipProps) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <span style={{ cursor: "pointer", display: "inline-flex" }}>
+          <svg
+            width={size}
+            height={size}
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="12" fill="var(--foreground-500)" />
+            <text
+              x="12"
+              y="16"
+              textAnchor="middle"
+              fontSize="14"
+              fill="#fff"
+              fontFamily="Arial, sans-serif"
             >
-                <circle cx="12" cy="12" r="12" fill="var(--foreground-500)" />
-                <text
-                    x="12"
-                    y="16"
-                    textAnchor="middle"
-                    fontSize="14"
-                    fill="#fff"
-                    fontFamily="Arial, sans-serif"
-                    fontWeight="light"
-                >
-                    i
-                </text>
-            </svg>
-            {visible && (
-                <div
-                    style={{
-                        position: 'absolute',
-                        top: '120%',
-                        right: '0%',
-                        background: 'var(--background)',
-                        color: 'var(--foreground)',
-                        padding: '8px 12px',
-                        borderRadius: '4px',
-                        boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
-                        zIndex: 100,
-                        minWidth: '120px',
-                        maxWidth: '250px',
-                        width: 'max-content',
-                        fontSize: '14px',
-                        whiteSpace: 'pre-line',
-                        fontWeight: 'lighter',
-                    }}
-                >
-                    {info}
-                </div>
-            )}
+              i
+            </text>
+          </svg>
         </span>
-    );
-};
+      </PopoverTrigger>
 
-export default InfoTooltip;
+      <PopoverContent className="max-w-xs whitespace-pre-line">
+        {info}
+      </PopoverContent>
+    </Popover>
+  );
+}

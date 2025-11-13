@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { fetchNumRelayedTransactions } from '@/lib/queries'
 import { useSelectedRelayer } from '@/providers/SelectedRelayerProvider';
 import { RELAYERS } from '@/lib/config';
-import InfoTooltip from './InfoTooltip';
+import { InfoTooltip } from './InfoTooltip';
 import LoadingAnimate from './LoadingAnimate';
 
 

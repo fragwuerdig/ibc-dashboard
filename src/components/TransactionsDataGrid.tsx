@@ -10,7 +10,7 @@ import LoadingAnimate from "./LoadingAnimate"
 import { DateRangePicker } from "./DateRangePicker"
 import { CHAINS, RELAYERS } from "@/lib/config"
 import { useSelectedRelayer } from "@/providers/SelectedRelayerProvider"
-import InfoTooltip from "./InfoTooltip"
+import { InfoTooltip } from "./InfoTooltip"
 import NavigateExplorerButton from "./NavigateExplorerButton"
 
 const SELECTABLE_CHAINS = [
