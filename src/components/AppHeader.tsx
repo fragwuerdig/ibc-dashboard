@@ -108,6 +108,16 @@ export function AppHeader() {
                                         {item.name}
                                     </DropdownMenuItem>
                                 ))}
+                                <div className="border-t mt-1 p-2">
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => setDarkMode(!darkMode)}
+                                        className="w-full inline-flex items-center gap-2"
+                                    >
+                                        {darkMode ? "Light" : "Dark"}
+                                    </Button>
+                                </div>
                             </DropdownMenuContent>
                         </DropdownMenu>
                     </div>

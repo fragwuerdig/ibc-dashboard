@@ -77,7 +77,7 @@ export const RELAYERS: Record<string, RelayerConfig> = {
   "luncgoblins": {
     name: "LuncGoblins",
     icon: "/relayers/luncgoblins.jpg",
-    description: "a.k.a. Frag - is a a Developer, Community member and infrastructure provider on Terra Classic. Relaying and validating with the power of the Teddy. #blamefrag for IBC disconnectivity. Or anything else, really.",
+    description: "a.k.a. Frag - is a developer, community member and infrastructure provider on Terra Classic. Relaying and validating with the power of the Teddy. #blamefrag for IBC disconnectivity. Or anything else, actually.",
     addresses: [
       "terra1hfhr4uup3n8wca6ksl2fs07w4hmx3qytaqyvj4",
       "osmo1k5pp46xyhu4w9sa6dlzjs5yaw9py078dem9xks"
