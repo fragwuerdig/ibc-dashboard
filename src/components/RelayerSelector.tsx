@@ -26,21 +26,21 @@ export function RelayerSelector() {
             <Accordion
                 type="single"
                 collapsible
-                className="w-full"
+                className="w-full p-3 border rounded-md bg-card"
                 value={openItem}
                 onValueChange={setOpenItem}
             >
 
                 <AccordionItem value="item-1">
                     <AccordionTrigger
-                        className="h-50 cursor-pointer no-underline"
+                        className="h-25 md:h-auto lg:h-50 cursor-pointer no-underline"
                         style={{ textDecoration: "none" }}
                     >
                         <div className="flex flex-row h-full items-center gap-10 pointer-events-none">
                             <img
                                 src={RELAYERS[selectedRelayer].icon}
                                 alt={RELAYERS[selectedRelayer].name}
-                                className="h-full w-auto mr-2 object-contain rounded-full"
+                                className="h-16 lg:h-full w-auto mr-2 object-contain rounded-full"
                                 style={{ maxHeight: "100%" }}
                             />
                             <div>
@@ -48,7 +48,7 @@ export function RelayerSelector() {
                                 <p className="text-2xl font-semibold">
                                     {RELAYERS[selectedRelayer].name}
                                 </p>
-                                <p className="text-sm text-muted-foreground max-w-md">
+                                <p className="hidden md:block lg:block text-sm text-muted-foreground max-w-md">
                                     {RELAYERS[selectedRelayer].description || "No description available."}
                                 </p>
                             </div>
@@ -69,7 +69,7 @@ export function RelayerSelector() {
                                         <img
                                             src={relayer.icon}
                                             alt={relayer.name}
-                                            className="h-10 w-10 object-contain rounded-full"
+                                            className="h-5 w-5 lg:h-10 lg:w-10 object-contain rounded-full"
                                         />
                                         <div>
                                             <p className="text-lg font-semibold">{relayer.name}</p>

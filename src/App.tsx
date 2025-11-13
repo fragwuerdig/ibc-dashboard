@@ -10,7 +10,7 @@ function App() {
       <NavProvider>
         <SelectedRelayerProvider>
           <AppHeader />
-          <div className="flex min-h-svh flex-col items-center justify-center width-full lg:pl-64 lg:pr-64 pl-0 pr-0">
+          <div className="flex min-h-svh flex-col items-center justify-center width-full lg:pl-64 lg:pr-64 pl-2 pr-2">
             <AppContent />
           </div>
         </SelectedRelayerProvider>
