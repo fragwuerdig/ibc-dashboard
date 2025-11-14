@@ -15,6 +15,7 @@ import NavigateExplorerButton from "./NavigateExplorerButton"
 const SELECTABLE_CHAINS = [
   'columbus-5',
   'osmosis-1',
+  'axelar-dojo-1',
 ]
 
 export default function TransactionsDataGrid() {
@@ -166,7 +167,7 @@ export default function TransactionsDataGrid() {
                             </div>
                           </TableCell>
                           <TableCell className="pl-6">
-                            {formatNumber(Number(tx.amount), coinCfg.decimals)}</TableCell>
+                            {formatNumber(Number(tx.amount), coinCfg.decimals, coinCfg.minDecimals)}</TableCell>
                           <TableCell>
                             <div className="flex flex-row gap-1 items-center">
                               <NavigateExplorerButton tx={tx.from_tx || ""} chain={tx.from_chain} />

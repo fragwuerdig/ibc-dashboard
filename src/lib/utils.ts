@@ -31,7 +31,7 @@ export function coinConfigForDenom(denom: string): CoinConfig{
     };
 }
 
-export function formatNumber(num: number, p: number): string {
+export function formatNumber(num: number, p: number, keepDecimals = 2): string {
   const scaled = num / Math.pow(10, p);
   let suffix = '';
   let value = scaled;
@@ -50,7 +50,7 @@ export function formatNumber(num: number, p: number): string {
     suffix = 'k';
   }
 
-  return `${parseFloat(value.toFixed(2))}${suffix}`;
+  return `${parseFloat(value.toFixed(keepDecimals))}${suffix}`;
 }
 
 export function dateRangeToTimestamps(range: { from: Date; to: Date }): { from?: number; to?: number } {

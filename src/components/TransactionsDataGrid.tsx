@@ -16,6 +16,7 @@ import NavigateExplorerButton from "./NavigateExplorerButton"
 const SELECTABLE_CHAINS = [
   'columbus-5',
   'osmosis-1',
+  'axelar-dojo-1',
 ]
 
 export default function TransactionsDataGrid() {

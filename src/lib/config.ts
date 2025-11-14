@@ -6,6 +6,7 @@ export interface CoinConfig {
   decimals: number;
   name: string;
   icon: string;
+  minDecimals?: number;
 }
 
 export interface ChainConfig {
@@ -27,36 +28,70 @@ export const DENOMS: Record<string, CoinConfig> = {
     decimals: 6,
     name: "Luna Classic",
     icon: "/denoms/uluna.png",
+    minDecimals: 2,
   },
   "uusd": {
     symbol: "USTC",
     decimals: 6,
     name: "TerraUSD Classic",
     icon: "/denoms/uusd.png",
+    minDecimals: 2,
   },
   "uusdc": {
     symbol: "USDC",
     decimals: 6,
     name: "USD Coin",
     icon: "/denoms/uusdc.png",
+    minDecimals: 2,
   },
   "ukrw": {
     symbol: "KRW",
     decimals: 6,
     name: "TerraKRW",
     icon: "/denoms/ukrw.png",
+    minDecimals: 2,
   },
   "uosmo": {
     symbol: "OSMO",
     decimals: 6,
     name: "Osmosis",
     icon: "/denoms/uosmo.webp",
+    minDecimals: 2,
   },
   "cw20:terra1vhgq25vwuhdhn9xjll0rhl2s67jzw78a4g2t78y5kz89q9lsdskq2pxcj2": {
     symbol: "JURIS",
     decimals: 6,
     name: "Juris Protocol",
     icon: "/denoms/ujuris.jpg",
+    minDecimals: 2,
+  },
+  "weth-wei": {
+    symbol: "WETH",
+    decimals: 18,
+    name: "Wrapped Ether",
+    icon: "/denoms/weth.png",
+    minDecimals: 4,
+  },
+  "wbnb-wei": {
+    symbol: "WBNB",
+    decimals: 18,
+    name: "Wrapped BNB",
+    icon: "/denoms/wbnb.svg",
+    minDecimals: 4,
+  },
+  "uaxl": {
+    symbol: "AXL",
+    decimals: 6,
+    name: "Axelar",
+    icon: "/denoms/uaxl.png",
+    minDecimals: 2,
+  },
+  "wbtc-satoshi": {
+    symbol: "WBTC",
+    decimals: 8,
+    name: "Wrapped Bitcoin",
+    icon: "/denoms/wbtc.png",
+    minDecimals: 6,
   },
 }
 
@@ -71,6 +106,11 @@ export const CHAINS: Record<string, ChainConfig> = {
     icon: "/chains/osmosis.png",
     explorerUrlTxLookup: "https://www.mintscan.io/osmosis/txs/",
   },
+  "axelar-dojo-1": {
+    name: "Axelar",
+    icon: "/chains/axelar.png",
+    explorerUrlTxLookup: "https://axelarscan.io/tx/",
+  },
 }
 
 export const RELAYERS: Record<string, RelayerConfig> = {
@@ -80,7 +120,8 @@ export const RELAYERS: Record<string, RelayerConfig> = {
     description: "a.k.a. Frag - is a developer, community member and infrastructure provider on Terra Classic. Relaying and validating with the power of the Teddy. #blamefrag for IBC disconnectivity. Or anything else, actually.",
     addresses: [
       "terra1hfhr4uup3n8wca6ksl2fs07w4hmx3qytaqyvj4",
-      "osmo1k5pp46xyhu4w9sa6dlzjs5yaw9py078dem9xks"
+      "osmo1k5pp46xyhu4w9sa6dlzjs5yaw9py078dem9xks",
+      "axelar1k5pp46xyhu4w9sa6dlzjs5yaw9py078d4wq7tr"
     ],
   },
   "all": {
