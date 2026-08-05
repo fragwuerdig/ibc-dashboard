@@ -9,5 +9,8 @@ export default defineConfig({
     include: ['test/**/*.test.ts'],
     environment: 'node',
     testTimeout: 30_000,
+    // The database-backed suites share one Postgres and truncate between
+    // tests, so running files concurrently makes them clobber each other.
+    fileParallelism: false,
   },
 });

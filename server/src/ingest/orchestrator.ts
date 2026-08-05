@@ -1,0 +1,193 @@
+import type { ChainConfig } from '../config/chains.js';
+import type { AppConfig } from '../config/env.js';
+import { decodeTx, type PacketKey } from '../decode/events.js';
+import { readCursor, writeCursor } from '../db/cursors.js';
+import { attachTimes, insertLegs, insertSends } from '../db/legs.js';
+import { withTransaction, type DbPool } from '../db/pool.js';
+import { bumpRollups } from '../db/rollups.js';
+import { deriveTransfersForKeys, refreshChannelPeers } from '../db/transfers.js';
+import { logger } from '../log.js';
+import { RpcClient } from '../rpc/client.js';
+import {
+  IBC_ACTIONS,
+  fetchBlockTimes,
+  fetchStatus,
+  txSearchAll,
+  type HeightWindow,
+} from '../rpc/queries.js';
+import type { RpcTx } from '../rpc/schemas.js';
+
+/** Result counts per window, used to size the next one. */
+const WIDEN_BELOW = 200;
+const NARROW_ABOVE = 3_000;
+const MIN_WINDOW = 500;
+const MAX_WINDOW = 400_000;
+
+export interface BackfillDeps {
+  chains: readonly ChainConfig[];
+  config: AppConfig;
+  pool: DbPool;
+  signal?: AbortSignal;
+  /** Injectable so tests can drive a stubbed transport. */
+  makeClient?: (chain: ChainConfig) => RpcClient;
+}
+
+export type ChainOutcome =
+  | { chainId: string; status: 'complete'; lastHeight: number }
+  | { chainId: string; status: 'stopped'; lastHeight: number }
+  | { chainId: string; status: 'failed'; lastHeight: number; error: string };
+
+/**
+ * Backfills every chain concurrently.
+ *
+ * Chains are independent by design: a node that is down or slow stalls only
+ * its own task, and the others keep committing. Failures are captured per
+ * chain rather than thrown, so one bad node cannot abort the run.
+ */
+export async function runBackfill(deps: BackfillDeps): Promise<ChainOutcome[]> {
+  const ordered = [...deps.chains].sort((a, b) => a.backfillPriority - b.backfillPriority);
+
+  return Promise.all(
+    ordered.map(async (chain): Promise<ChainOutcome> => {
+      const client = (deps.makeClient ?? defaultClient(deps.config))(chain);
+      try {
+        return await backfillChain(chain, client, deps);
+      } catch (error) {
+        const lastHeight = (await readCursor(deps.pool, chain.id, 'backfill')) ?? chain.floorHeight;
+        const message = error instanceof Error ? error.message : String(error);
+        logger.error('chain backfill failed', { chain: chain.id, error: message });
+        return { chainId: chain.id, status: 'failed', lastHeight, error: message };
+      }
+    }),
+  );
+}
+
+function defaultClient(config: AppConfig) {
+  return (chain: ChainConfig): RpcClient =>
+    new RpcClient({
+      chainId: chain.id,
+      baseUrl: chain.rpcUrl,
+      concurrency: config.rpcConcurrency,
+      maxRetries: config.rpcMaxRetries,
+    });
+}
+
+export async function backfillChain(
+  chain: ChainConfig,
+  client: RpcClient,
+  deps: BackfillDeps,
+): Promise<ChainOutcome> {
+  const status = await fetchStatus(client);
+  const nodeFloor = Number(status.sync_info.earliest_block_height);
+  const head = Number(status.sync_info.latest_block_height);
+
+  // The configured floor was measured earlier; the node has pruned past it by
+  // now, so the node's own answer wins.
+  const floor = Math.max(chain.floorHeight, nodeFloor);
+  const stopAt = deps.config.backfillStopHeight
+    ? Math.min(head, deps.config.backfillStopHeight)
+    : head;
+
+  let cursor = (await readCursor(deps.pool, chain.id, 'backfill')) ?? floor;
+  if (cursor < floor) cursor = floor;
+
+  let window = deps.config.backfillWindow;
+
+  logger.info('backfill starting', { chain: chain.id, cursor, stopAt, floor, nodeFloor });
+
+  while (cursor < stopAt) {
+    if (deps.signal?.aborted) {
+      logger.info('backfill stopped', { chain: chain.id, cursor });
+      return { chainId: chain.id, status: 'stopped', lastHeight: cursor };
+    }
+
+    const bounds: HeightWindow = { minHeight: cursor, maxHeight: Math.min(cursor + window, stopAt) };
+    const found = await processWindow(chain, client, deps, bounds);
+
+    cursor = bounds.maxHeight;
+    window = nextWindow(window, found);
+
+    logger.info('window committed', {
+      chain: chain.id,
+      from: bounds.minHeight,
+      to: bounds.maxHeight,
+      txs: found,
+      nextWindow: window,
+      remaining: stopAt - cursor,
+    });
+  }
+
+  logger.info('backfill complete', { chain: chain.id, height: cursor });
+  return { chainId: chain.id, status: 'complete', lastHeight: cursor };
+}
+
+/**
+ * Fetches, decodes, and commits one height window.
+ *
+ * Everything lands in a single transaction with the cursor advance, so a
+ * failure anywhere leaves the window undone rather than half-written.
+ */
+async function processWindow(
+  chain: ChainConfig,
+  client: RpcClient,
+  deps: BackfillDeps,
+  bounds: HeightWindow,
+): Promise<number> {
+  // A single transaction can match several action queries -- a relay bundling
+  // a receive and an acknowledgement matches both -- so results are keyed by
+  // hash before decoding.
+  const byHash = new Map<string, RpcTx>();
+  for (const action of Object.values(IBC_ACTIONS)) {
+    for (const tx of await txSearchAll(client, action, bounds)) {
+      byHash.set(tx.hash, tx);
+    }
+  }
+
+  const decoded = [...byHash.values()].map((tx) => decodeTx(chain.id, tx));
+  const rawLegs = decoded.flatMap((d) => d.legs);
+  const rawSends = decoded.flatMap((d) => d.sends);
+
+  const heights = [...rawLegs, ...rawSends].map((row) => row.height);
+  const times = heights.length > 0 ? await fetchBlockTimes(client, heights) : new Map<number, Date>();
+
+  const legs = attachTimes(rawLegs, times);
+  const sends = attachTimes(rawSends, times);
+
+  const dropped = rawLegs.length + rawSends.length - (legs.length + sends.length);
+  if (dropped > 0) {
+    logger.warn('rows dropped for missing block time', { chain: chain.id, dropped, ...bounds });
+  }
+
+  // The cursor advances even for a window with no IBC activity. Long quiet
+  // stretches are common, and skipping the commit for them would make a crash
+  // resume from the last *productive* window instead of the last examined one
+  // -- potentially millions of heights of rework.
+  await withTransaction(deps.pool, async (dbClient) => {
+    if (sends.length > 0) await insertSends(dbClient, sends);
+    if (legs.length > 0) {
+      const inserted = await insertLegs(dbClient, legs);
+      await bumpRollups(dbClient, inserted);
+    }
+    if (legs.length > 0 || sends.length > 0) {
+      await refreshChannelPeers(dbClient);
+      const keys: PacketKey[] = [...legs, ...sends];
+      await deriveTransfersForKeys(dbClient, keys);
+    }
+    await writeCursor(dbClient, chain.id, 'backfill', bounds.maxHeight);
+  });
+
+  return byHash.size;
+}
+
+/**
+ * Sizes the next window from the last one's yield.
+ *
+ * Sparse regions are crossed in large strides; dense ones are narrowed so a
+ * window's result set never grows deep enough for tx_search pagination to
+ * become the bottleneck.
+ */
+export function nextWindow(current: number, found: number): number {
+  if (found > NARROW_ABOVE) return Math.max(MIN_WINDOW, Math.floor(current / 2));
+  if (found < WIDEN_BELOW) return Math.min(MAX_WINDOW, current * 2);
+  return current;
+}
