@@ -28,6 +28,46 @@ export async function fetchStatus(client: RpcClient): Promise<StatusResult> {
   return client.call('/status', {}, statusSchema);
 }
 
+export interface Coverage {
+  /** Earliest height every backend behind this endpoint can serve. */
+  floor: number;
+  /** Latest height every backend can serve. */
+  head: number;
+  /** True when the endpoint answered with differing retention windows. */
+  loadBalanced: boolean;
+}
+
+/**
+ * Determines the height range an endpoint can serve *reliably*.
+ *
+ * Some endpoints sit behind a load balancer fronting nodes with different
+ * retention -- tc-rpc answers as either `pumpfun` (2025-04) or `puya`
+ * (2026-05). This matters more than it looks: tx_search for a height the
+ * answering node has pruned returns zero results rather than an error, so
+ * enumerating a range only one backend holds would silently record gaps that
+ * are indistinguishable from genuine quiet periods.
+ *
+ * Taking the intersection across several probes means every window can be
+ * served by whichever backend happens to answer. It trades reachable depth
+ * for the guarantee that what is indexed is actually complete.
+ */
+export async function probeCoverage(client: RpcClient, samples = 5): Promise<Coverage> {
+  const floors: number[] = [];
+  const heads: number[] = [];
+
+  for (let i = 0; i < samples; i++) {
+    const status = await fetchStatus(client);
+    floors.push(Number(status.sync_info.earliest_block_height));
+    heads.push(Number(status.sync_info.latest_block_height));
+  }
+
+  return {
+    floor: Math.max(...floors),
+    head: Math.min(...heads),
+    loadBalanced: new Set(floors).size > 1,
+  };
+}
+
 export interface HeightWindow {
   /** Inclusive. */
   minHeight: number;

@@ -61,7 +61,12 @@ three endpoints are single nodes.
 
 This matters for backfill: a `tx_search` for heights the answering node has
 pruned returns zero results rather than an error, so enumerating a deep range
-through the load balancer would silently record gaps. The orchestrator reads
-the floor from whichever node answers, which keeps it safe but caps Terra
-Classic history at the shallower node's floor. Reaching the deeper history
-needs an endpoint that addresses `pumpfun` directly, set via `RPC_COLUMBUS_5`.
+through the load balancer would silently record gaps indistinguishable from
+genuine quiet periods.
+
+The orchestrator therefore probes `/status` several times at startup and
+backfills only the range every backend can serve. Terra Classic history is
+capped at the shallower node's floor as a result — an accepted trade of depth
+for the guarantee that what is indexed is complete. Pointing
+`RPC_COLUMBUS_5` at an endpoint that reaches the deeper node directly would
+lift the cap.

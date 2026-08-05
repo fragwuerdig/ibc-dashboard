@@ -11,7 +11,7 @@ import { RpcClient } from '../rpc/client.js';
 import {
   IBC_ACTIONS,
   fetchBlockTimes,
-  fetchStatus,
+  probeCoverage,
   txSearchAll,
   type HeightWindow,
 } from '../rpc/queries.js';
@@ -77,13 +77,22 @@ export async function backfillChain(
   client: RpcClient,
   deps: BackfillDeps,
 ): Promise<ChainOutcome> {
-  const status = await fetchStatus(client);
-  const nodeFloor = Number(status.sync_info.earliest_block_height);
-  const head = Number(status.sync_info.latest_block_height);
+  const coverage = await probeCoverage(client);
+
+  if (coverage.loadBalanced) {
+    // Depth is capped at the shallowest backend so no window can land on a
+    // node that has pruned it and return an empty result we would record as
+    // "no activity".
+    logger.warn('endpoint load-balanced across differing retention windows', {
+      chain: chain.id,
+      usableFloor: coverage.floor,
+    });
+  }
 
   // The configured floor was measured earlier; the node has pruned past it by
   // now, so the node's own answer wins.
-  const floor = Math.max(chain.floorHeight, nodeFloor);
+  const floor = Math.max(chain.floorHeight, coverage.floor);
+  const head = coverage.head;
   const stopAt = deps.config.backfillStopHeight
     ? Math.min(head, deps.config.backfillStopHeight)
     : head;
@@ -93,7 +102,13 @@ export async function backfillChain(
 
   let window = deps.config.backfillWindow;
 
-  logger.info('backfill starting', { chain: chain.id, cursor, stopAt, floor, nodeFloor });
+  logger.info('backfill starting', {
+    chain: chain.id,
+    cursor,
+    stopAt,
+    floor,
+    loadBalanced: coverage.loadBalanced,
+  });
 
   while (cursor < stopAt) {
     if (deps.signal?.aborted) {

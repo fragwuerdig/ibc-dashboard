@@ -5,6 +5,7 @@ import {
   MAX_HEADER_SPAN,
   buildTxSearchQuery,
   fetchBlockTimes,
+  probeCoverage,
   txSearchAll,
 } from '../../src/rpc/queries.js';
 
@@ -134,5 +135,51 @@ describe('fetchBlockTimes', () => {
     const times = await fetchBlockTimes(client(fetchImpl as unknown as typeof fetch), []);
     expect(times.size).toBe(0);
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
+
+describe('probeCoverage', () => {
+  const status = (earliest: number, latest: number) => ({
+    node_info: { network: 'columbus-5' },
+    sync_info: {
+      earliest_block_height: String(earliest),
+      latest_block_height: String(latest),
+      earliest_block_time: '2025-04-15T00:00:00Z',
+      latest_block_time: '2026-08-05T00:00:00Z',
+    },
+  });
+
+  it('reports a single node as not load balanced', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse(status(100, 5000)));
+    const coverage = await probeCoverage(client(fetchImpl as unknown as typeof fetch), 3);
+    expect(coverage).toEqual({ floor: 100, head: 5000, loadBalanced: false });
+  });
+
+  it('takes the shallowest floor when backends disagree', async () => {
+    // tc-rpc answers as either pumpfun (deep) or puya (shallow). A window the
+    // answering node has pruned returns zero results rather than an error, so
+    // only the range both can serve is safe to enumerate.
+    const responses = [status(22_883_439, 29_817_494), status(28_615_779, 29_817_494), status(22_883_439, 29_817_494)];
+    let i = 0;
+    const fetchImpl = vi.fn(async () => jsonResponse(responses[i++ % responses.length]));
+
+    const coverage = await probeCoverage(client(fetchImpl as unknown as typeof fetch), 3);
+    expect(coverage.floor).toBe(28_615_779);
+    expect(coverage.loadBalanced).toBe(true);
+  });
+
+  it('takes the lowest head so no window chases a height a backend lacks', async () => {
+    const responses = [status(100, 5000), status(100, 4990)];
+    let i = 0;
+    const fetchImpl = vi.fn(async () => jsonResponse(responses[i++ % responses.length]));
+
+    const coverage = await probeCoverage(client(fetchImpl as unknown as typeof fetch), 2);
+    expect(coverage.head).toBe(4990);
+  });
+
+  it('probes the requested number of times', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse(status(100, 5000)));
+    await probeCoverage(client(fetchImpl as unknown as typeof fetch), 5);
+    expect(fetchImpl).toHaveBeenCalledTimes(5);
   });
 });
