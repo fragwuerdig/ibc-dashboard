@@ -98,18 +98,23 @@ export const DENOMS: Record<string, CoinConfig> = {
 export const CHAINS: Record<string, ChainConfig> = {
   "columbus-5": {
     name: "Terra Classic",
-    icon: "/chains/columbus-5.png",
+    icon: "/chains/columbus-5.svg",
     explorerUrlTxLookup: "https://finder.terraclassic.community/mainnet/tx/",
   },
   "osmosis-1": {
     name: "Osmosis",
-    icon: "/chains/osmosis.png",
+    icon: "/chains/osmosis.svg",
     explorerUrlTxLookup: "https://www.mintscan.io/osmosis/txs/",
   },
   "axelar-dojo-1": {
     name: "Axelar",
-    icon: "/chains/axelar.png",
+    icon: "/chains/axelar.svg",
     explorerUrlTxLookup: "https://axelarscan.io/tx/",
+  },
+  "noble-1": {
+    name: "Noble",
+    icon: "/chains/noble.svg",
+    explorerUrlTxLookup: "https://www.mintscan.io/noble/txs/",
   },
 }
 

@@ -16,6 +16,7 @@ const SELECTABLE_CHAINS = [
   'columbus-5',
   'osmosis-1',
   'axelar-dojo-1',
+  'noble-1',
 ]
 
 export default function TransactionsDataGrid() {

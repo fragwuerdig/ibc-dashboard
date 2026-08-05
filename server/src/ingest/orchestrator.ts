@@ -72,12 +72,22 @@ function defaultClient(config: AppConfig) {
     });
 }
 
+export interface WalkOptions {
+  /** Status probes used to determine servable coverage. Backfill samples
+   *  several to detect a load-balanced endpoint; tailing repeats often enough
+   *  that one is enough. */
+  coverageSamples?: number;
+  /** Suppresses the start/complete pair, which is noise when polling. */
+  quiet?: boolean;
+}
+
 export async function backfillChain(
   chain: ChainConfig,
   client: RpcClient,
   deps: BackfillDeps,
+  options: WalkOptions = {},
 ): Promise<ChainOutcome> {
-  const coverage = await probeCoverage(client);
+  const coverage = await probeCoverage(client, options.coverageSamples ?? 5);
 
   if (coverage.loadBalanced) {
     // Depth is capped at the shallowest backend so no window can land on a
@@ -102,13 +112,15 @@ export async function backfillChain(
 
   let window = deps.config.backfillWindow;
 
-  logger.info('backfill starting', {
-    chain: chain.id,
-    cursor,
-    stopAt,
-    floor,
-    loadBalanced: coverage.loadBalanced,
-  });
+  if (!options.quiet) {
+    logger.info('backfill starting', {
+      chain: chain.id,
+      cursor,
+      stopAt,
+      floor,
+      loadBalanced: coverage.loadBalanced,
+    });
+  }
 
   while (cursor < stopAt) {
     if (deps.signal?.aborted) {
@@ -132,7 +144,7 @@ export async function backfillChain(
     });
   }
 
-  logger.info('backfill complete', { chain: chain.id, height: cursor });
+  if (!options.quiet) logger.info('backfill complete', { chain: chain.id, height: cursor });
   return { chainId: chain.id, status: 'complete', lastHeight: cursor };
 }
 

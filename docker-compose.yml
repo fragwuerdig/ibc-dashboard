@@ -55,5 +55,33 @@ services:
     restart: unless-stopped
     stop_grace_period: 30s
 
+  # Separate from the indexer so a multi-hour backfill saturating CPU and
+  # network cannot make the dashboard unresponsive, and so either can be
+  # restarted without the other.
+  api:
+    build:
+      context: ./server
+    command: ['node', 'dist/main.js']
+    env_file:
+      - .env
+    environment:
+      ROLE: api
+    ports:
+      - '${API_PORT:-8080}:8080'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - '-e'
+        - "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
 volumes:
   pgdata:
