@@ -140,9 +140,14 @@ export class RpcClient {
     const text = await response.text();
 
     if (!response.ok) {
-      // 5xx and 429 are the proxy under load; 4xx otherwise means a malformed
-      // query, which retrying will never fix.
-      const retryable = response.status >= 500 || response.status === 429;
+      // 5xx and 429 are usually the proxy under load and worth retrying. But a
+      // 5xx carrying a JSON-RPC error envelope is the node itself rejecting
+      // the query deterministically -- Osmosis returns a nil pointer
+      // dereference for heights its tx index does not cover. Retrying that
+      // burns the whole budget with backoff on every attempt and still fails,
+      // which turns isolating a bad range into an hours-long crawl.
+      const nodeRejected = carriesRpcError(text);
+      const retryable = !nodeRejected && (response.status >= 500 || response.status === 429);
       throw new RpcError(
         `${this.chainId} ${path}: HTTP ${response.status}: ${text.slice(0, 200)}`,
         this.chainId,
@@ -207,6 +212,17 @@ export class RpcClient {
     this.inFlight -= 1;
     const next = this.queue.shift();
     if (next) next();
+  }
+}
+
+/** True when a body is a JSON-RPC error envelope, meaning the node answered
+ *  and refused rather than the request failing in transit. */
+function carriesRpcError(text: string): boolean {
+  try {
+    const body = JSON.parse(text) as { error?: unknown };
+    return body.error !== undefined && body.error !== null;
+  } catch {
+    return false;
   }
 }
 

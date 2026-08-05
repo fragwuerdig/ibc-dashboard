@@ -150,3 +150,30 @@ describe('backoffMs', () => {
     expect(backoffMs(4, () => 0)).toBeLessThan(backoffMs(4, () => 1));
   });
 });
+
+describe('RpcClient error classification', () => {
+  it('does not retry a 5xx carrying a JSON-RPC error envelope', async () => {
+    // The node answered and refused: Osmosis returns this for heights its tx
+    // index does not cover. Retrying burns the budget and still fails.
+    const body = JSON.stringify({
+      jsonrpc: '2.0',
+      error: { code: -32603, message: 'Internal error', data: 'runtime error: invalid memory address or nil pointer dereference' },
+    });
+    const fetchImpl = vi.fn(async () => new Response(body, { status: 500 }));
+    const client = makeClient(fetchImpl as unknown as typeof fetch, { maxRetries: 5 });
+
+    await expect(client.call('/tx_search', {}, schema)).rejects.toThrow(RpcError);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('still retries a 5xx from the proxy, which carries no envelope', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('<html>502 Bad Gateway</html>', { status: 502 }))
+      .mockResolvedValueOnce(jsonResponse({ result: { ok: true } }));
+    const client = makeClient(fetchImpl as unknown as typeof fetch, { maxRetries: 3 });
+
+    await expect(client.call('/status', {}, schema)).resolves.toEqual({ ok: true });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+});

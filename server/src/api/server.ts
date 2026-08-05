@@ -47,6 +47,19 @@ export function createApiServer(pool: DbPool, config: AppConfig): Server {
       return;
     }
 
+    // Ingestion liveness. /health only proves the database answers, which is
+    // exactly why a dead indexer went unnoticed; this exposes per-chain
+    // progress age and any recorded gaps so a stall is visible.
+    if (url.pathname === '/status') {
+      ingestionStatus(pool)
+        .then((body) => send(res, 200, body))
+        .catch((error: unknown) => {
+          logger.error('status failed', { error: String(error) });
+          send(res, 500, { error: 'internal error' });
+        });
+      return;
+    }
+
     const handler = ROUTES[url.pathname];
     if (!handler) {
       send(res, 404, { error: 'not found' });
@@ -64,6 +77,34 @@ export function createApiServer(pool: DbPool, config: AppConfig): Server {
         send(res, 500, { error: 'internal error' });
       });
   });
+}
+
+interface ChainStatus {
+  chain_id: string;
+  last_height: string;
+  updated_at: Date;
+  age_seconds: number;
+  open_gaps: number;
+  gap_heights: number;
+}
+
+async function ingestionStatus(pool: DbPool): Promise<{ chains: ChainStatus[] }> {
+  const { rows } = await pool.query<ChainStatus>(
+    `SELECT c.chain_id,
+            c.last_height,
+            c.updated_at,
+            EXTRACT(EPOCH FROM (now() - c.updated_at))::int AS age_seconds,
+            COALESCE(g.open_gaps, 0)::int   AS open_gaps,
+            COALESCE(g.gap_heights, 0)::int AS gap_heights
+     FROM chain_cursors c
+     LEFT JOIN (
+       SELECT chain_id, COUNT(*) AS open_gaps, SUM(to_height - from_height) AS gap_heights
+       FROM ingest_gaps WHERE resolved_at IS NULL GROUP BY chain_id
+     ) g ON g.chain_id = c.chain_id
+     WHERE c.phase = 'backfill'
+     ORDER BY c.chain_id`,
+  );
+  return { chains: rows };
 }
 
 function send(res: import('node:http').ServerResponse, status: number, body: unknown): void {

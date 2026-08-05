@@ -6,8 +6,9 @@ import { attachTimes, insertLegs, insertSends } from '../db/legs.js';
 import { withTransaction, type DbPool } from '../db/pool.js';
 import { bumpRollups } from '../db/rollups.js';
 import { deriveTransfersForKeys, refreshChannelPeers } from '../db/transfers.js';
+import { recordGap } from '../db/gaps.js';
 import { logger } from '../log.js';
-import { RpcClient } from '../rpc/client.js';
+import { CircuitOpenError, RpcClient, RpcError } from '../rpc/client.js';
 import {
   IBC_ACTIONS,
   fetchBlockTimes,
@@ -129,7 +130,12 @@ export async function backfillChain(
     }
 
     const bounds: HeightWindow = { minHeight: cursor, maxHeight: Math.min(cursor + window, stopAt) };
-    const found = await processWindow(chain, client, deps, bounds);
+    const found = await ingestRange(chain, client, deps, bounds);
+
+    // Advanced unconditionally: any sub-range that could not be ingested has
+    // been recorded in ingest_gaps, so progress does not depend on every
+    // range being ingestable.
+    await writeCursor(deps.pool, chain.id, 'backfill', bounds.maxHeight);
 
     cursor = bounds.maxHeight;
     window = nextWindow(window, found);
@@ -144,8 +150,78 @@ export async function backfillChain(
     });
   }
 
+  // Heartbeat. A chain that has caught up processes no windows and would
+  // otherwise show an ever-growing cursor age, making a healthy chain
+  // indistinguishable from a stalled one. The height is unchanged; only the
+  // timestamp moves, so this records "last checked" rather than "last
+  // advanced".
+  await writeCursor(deps.pool, chain.id, 'backfill', cursor);
+
   if (!options.quiet) logger.info('backfill complete', { chain: chain.id, height: cursor });
   return { chainId: chain.id, status: 'complete', lastHeight: cursor };
+}
+
+/** Smallest range worth isolating before giving up on it. */
+export const MIN_ISOLATION = 128;
+
+/**
+ * Ingests a range, narrowing on failure to contain the damage.
+ *
+ * Some ranges genuinely cannot be read: Osmosis's tx index does not cover the
+ * earliest blocks its store retains, and querying them crashes the node with a
+ * nil pointer dereference. Failing the whole chain over that would abandon 17
+ * million usable heights for the sake of 25 thousand broken ones.
+ *
+ * So a failing range is bisected until the unreadable part is isolated to
+ * within MIN_ISOLATION heights, and only that part is recorded as a gap. The
+ * readable remainder is ingested normally.
+ *
+ * Only source-side failures are contained this way. A database failure means
+ * the range was never written and would produce a spurious gap record, so it
+ * propagates and lets the supervisor retry the whole chain.
+ */
+async function ingestRange(
+  chain: ChainConfig,
+  client: RpcClient,
+  deps: BackfillDeps,
+  bounds: HeightWindow,
+): Promise<number> {
+  try {
+    return await processWindow(chain, client, deps, bounds);
+  } catch (error) {
+    if (!isSourceFailure(error)) throw error;
+
+    const span = bounds.maxHeight - bounds.minHeight;
+    const reason = error instanceof Error ? error.message : String(error);
+
+    if (span <= MIN_ISOLATION) {
+      await recordGap(deps.pool, chain.id, bounds.minHeight, bounds.maxHeight, reason);
+      logger.error('range unreadable, recorded as gap', {
+        chain: chain.id,
+        from: bounds.minHeight,
+        to: bounds.maxHeight,
+        reason,
+      });
+      return 0;
+    }
+
+    const mid = bounds.minHeight + Math.floor(span / 2);
+    logger.warn('range failed, bisecting to isolate', {
+      chain: chain.id,
+      from: bounds.minHeight,
+      to: bounds.maxHeight,
+      reason,
+    });
+
+    const lower = await ingestRange(chain, client, deps, { minHeight: bounds.minHeight, maxHeight: mid });
+    const upper = await ingestRange(chain, client, deps, { minHeight: mid, maxHeight: bounds.maxHeight });
+    return lower + upper;
+  }
+}
+
+/** True for failures originating at the RPC source rather than in our database. */
+function isSourceFailure(error: unknown): boolean {
+  return error instanceof RpcError || error instanceof CircuitOpenError;
 }
 
 /**
