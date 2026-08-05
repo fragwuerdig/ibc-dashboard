@@ -1,0 +1,342 @@
+{
+  "hash": "0278901317E396F9A82478F2FF023CE2298AE4F10FFB1FD316B422A319394FA3",
+  "height": "29817264",
+  "index": 1,
+  "tx_result": {
+    "code": 0,
+    "data": "EjkKMS9pYmMuYXBwbGljYXRpb25zLnRyYW5zZmVyLnYxLk1zZ1RyYW5zZmVyUmVzcG9uc2USBAi/uhc=",
+    "log": "",
+    "info": "",
+    "gas_wanted": "138460",
+    "gas_used": "113705",
+    "events": [
+      {
+        "type": "coin_spent",
+        "attributes": [
+          {
+            "key": "spender",
+            "value": "terra1smhhj9vlvf4avm86alzt6h3hx3rm3evqsuh0l3",
+            "index": true
+          },
+          {
+            "key": "amount",
+            "value": "3921880uluna",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "coin_received",
+        "attributes": [
+          {
+            "key": "receiver",
+            "value": "terra17xpfvakm2amg962yls6f84z3kell8c5lkaeqfa",
+            "index": true
+          },
+          {
+            "key": "amount",
+            "value": "3921880uluna",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "transfer",
+        "attributes": [
+          {
+            "key": "recipient",
+            "value": "terra17xpfvakm2amg962yls6f84z3kell8c5lkaeqfa",
+            "index": true
+          },
+          {
+            "key": "sender",
+            "value": "terra1smhhj9vlvf4avm86alzt6h3hx3rm3evqsuh0l3",
+            "index": true
+          },
+          {
+            "key": "amount",
+            "value": "3921880uluna",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "message",
+        "attributes": [
+          {
+            "key": "sender",
+            "value": "terra1smhhj9vlvf4avm86alzt6h3hx3rm3evqsuh0l3",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "tx",
+        "attributes": [
+          {
+            "key": "fee",
+            "value": "3921880uluna",
+            "index": true
+          },
+          {
+            "key": "fee_payer",
+            "value": "terra1smhhj9vlvf4avm86alzt6h3hx3rm3evqsuh0l3",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "tx",
+        "attributes": [
+          {
+            "key": "acc_seq",
+            "value": "terra1smhhj9vlvf4avm86alzt6h3hx3rm3evqsuh0l3/1099",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "tx",
+        "attributes": [
+          {
+            "key": "signature",
+            "value": "eOztVOjkvBl7bWEtdteufl5wFIRb/wFEu+8bbCwNmZ1mYjFoHDUx9KliryfIXVcXHhVl2P4ojz74H5RnSZnQ6Q==",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "message",
+        "attributes": [
+          {
+            "key": "action",
+            "value": "/ibc.applications.transfer.v1.MsgTransfer",
+            "index": true
+          },
+          {
+            "key": "sender",
+            "value": "terra1smhhj9vlvf4avm86alzt6h3hx3rm3evqsuh0l3",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "0",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "coin_spent",
+        "attributes": [
+          {
+            "key": "spender",
+            "value": "terra1smhhj9vlvf4avm86alzt6h3hx3rm3evqsuh0l3",
+            "index": true
+          },
+          {
+            "key": "amount",
+            "value": "94000000uluna",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "0",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "coin_received",
+        "attributes": [
+          {
+            "key": "receiver",
+            "value": "terra1kq2rzz6fq2q7fsu75a9g7cpzjeanmk68wplle5",
+            "index": true
+          },
+          {
+            "key": "amount",
+            "value": "94000000uluna",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "0",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "transfer",
+        "attributes": [
+          {
+            "key": "recipient",
+            "value": "terra1kq2rzz6fq2q7fsu75a9g7cpzjeanmk68wplle5",
+            "index": true
+          },
+          {
+            "key": "sender",
+            "value": "terra1smhhj9vlvf4avm86alzt6h3hx3rm3evqsuh0l3",
+            "index": true
+          },
+          {
+            "key": "amount",
+            "value": "94000000uluna",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "0",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "message",
+        "attributes": [
+          {
+            "key": "sender",
+            "value": "terra1smhhj9vlvf4avm86alzt6h3hx3rm3evqsuh0l3",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "0",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "send_packet",
+        "attributes": [
+          {
+            "key": "packet_data_hex",
+            "value": "7b2264656e6f6d223a22756c756e61222c22616d6f756e74223a223934303030303030222c2273656e646572223a22746572726131736d68686a39766c76663461766d3836616c7a74366833687833726d33657671737568306c33222c227265636569766572223a226f736d6f313061336b3468766b3337636334686e78637477347039356668736364327a366832726d783061756b6336726d38753971717839736d6673683775222c226d656d6f223a227b5c227761736d5c223a7b5c22636f6e74726163745c223a5c226f736d6f313061336b3468766b3337636334686e78637477347039356668736364327a366832726d783061756b6336726d38753971717839736d66736837755c222c5c226d73675c223a7b5c22737761705f616e645f616374696f6e5c223a7b5c22757365725f737761705c223a7b5c22737761705f65786163745f61737365745f696e5c223a7b5c22737761705f76656e75655f6e616d655c223a5c226f736d6f7369732d706f6f6c6d616e616765725c222c5c226f7065726174696f6e735c223a5b7b5c22706f6f6c5c223a5c223536315c222c5c2264656e6f6d5f696e5c223a5c226962632f304546313544463246303234383041444530424236453835443945424235444145413238333644333836304539463937463941414445344635374133314141305c222c5c2264656e6f6d5f6f75745c223a5c22756f736d6f5c227d2c7b5c22706f6f6c5c223a5c223536305c222c5c2264656e6f6d5f696e5c223a5c22756f736d6f5c222c5c2264656e6f6d5f6f75745c223a5c226962632f424531424234324434424533433330443530423638443743343144423444464345393637384538454638433533394636453641393334353034383839344643435c227d5d7d7d2c5c226d696e5f61737365745c223a7b5c226e61746976655c223a7b5c2264656e6f6d5c223a5c226962632f424531424234324434424533433330443530423638443743343144423444464345393637384538454638433533394636453641393334353034383839344643435c222c5c22616d6f756e745c223a5c223933363235305c227d7d2c5c2274696d656f75745f74696d657374616d705c223a313738353935393238393031363638343634302c5c22706f73745f737761705f616374696f6e5c223a7b5c227472616e736665725c223a7b5c22746f5f616464726573735c223a5c226f736d6f3178776c666e686d7a367234306e6564796e6b747363306a7579636873756a377a72326d3963655c227d7d2c5c22616666696c69617465735c223a5b7b5c2262617369735f706f696e74735f6665655c223a5c2235375c222c5c22616464726573735c223a5c226f736d6f316779333061787a7439646a6c716e796b6d6d71646a6e347a36373063747873797239377076665c227d2c7b5c2262617369735f706f696e74735f6665655c223a5c2231385c222c5c22616464726573735c223a5c226f736d6f313467663678736c77653970686e327a393635743464637537766368687468666776326c6879795c227d5d7d7d7d7d227d",
+            "index": true
+          },
+          {
+            "key": "packet_timeout_height",
+            "value": "1-67900439",
+            "index": true
+          },
+          {
+            "key": "packet_timeout_timestamp",
+            "value": "0",
+            "index": true
+          },
+          {
+            "key": "packet_sequence",
+            "value": "384319",
+            "index": true
+          },
+          {
+            "key": "packet_src_port",
+            "value": "transfer",
+            "index": true
+          },
+          {
+            "key": "packet_src_channel",
+            "value": "channel-1",
+            "index": true
+          },
+          {
+            "key": "packet_dst_port",
+            "value": "transfer",
+            "index": true
+          },
+          {
+            "key": "packet_dst_channel",
+            "value": "channel-72",
+            "index": true
+          },
+          {
+            "key": "packet_channel_ordering",
+            "value": "ORDER_UNORDERED",
+            "index": true
+          },
+          {
+            "key": "packet_connection",
+            "value": "connection-11",
+            "index": true
+          },
+          {
+            "key": "connection_id",
+            "value": "connection-11",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "0",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "message",
+        "attributes": [
+          {
+            "key": "module",
+            "value": "ibc_channel",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "0",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "ibc_transfer",
+        "attributes": [
+          {
+            "key": "sender",
+            "value": "terra1smhhj9vlvf4avm86alzt6h3hx3rm3evqsuh0l3",
+            "index": true
+          },
+          {
+            "key": "receiver",
+            "value": "osmo10a3k4hvk37cc4hnxctw4p95fhscd2z6h2rmx0aukc6rm8u9qqx9smfsh7u",
+            "index": true
+          },
+          {
+            "key": "denom",
+            "value": "uluna",
+            "index": true
+          },
+          {
+            "key": "amount",
+            "value": "94000000",
+            "index": true
+          },
+          {
+            "key": "memo",
+            "value": "{\"wasm\":{\"contract\":\"osmo10a3k4hvk37cc4hnxctw4p95fhscd2z6h2rmx0aukc6rm8u9qqx9smfsh7u\",\"msg\":{\"swap_and_action\":{\"user_swap\":{\"swap_exact_asset_in\":{\"swap_venue_name\":\"osmosis-poolmanager\",\"operations\":[{\"pool\":\"561\",\"denom_in\":\"ibc/0EF15DF2F02480ADE0BB6E85D9EBB5DAEA2836D3860E9F97F9AADE4F57A31AA0\",\"denom_out\":\"uosmo\"},{\"pool\":\"560\",\"denom_in\":\"uosmo\",\"denom_out\":\"ibc/BE1BB42D4BE3C30D50B68D7C41DB4DFCE9678E8EF8C539F6E6A9345048894FCC\"}]}},\"min_asset\":{\"native\":{\"denom\":\"ibc/BE1BB42D4BE3C30D50B68D7C41DB4DFCE9678E8EF8C539F6E6A9345048894FCC\",\"amount\":\"936250\"}},\"timeout_timestamp\":1785959289016684640,\"post_swap_action\":{\"transfer\":{\"to_address\":\"osmo1xwlfnhmz6r40nedynktsc0juychsuj7zr2m9ce\"}},\"affiliates\":[{\"basis_points_fee\":\"57\",\"address\":\"osmo1gy30axzt9djlqnykmmqdjn4z670ctxsyr97pvf\"},{\"basis_points_fee\":\"18\",\"address\":\"osmo14gf6xslwe9phn2z965t4dcu7vchhthfgv2lhyy\"}]}}}}",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "0",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "message",
+        "attributes": [
+          {
+            "key": "module",
+            "value": "transfer",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "0",
+            "index": true
+          }
+        ]
+      }
+    ],
+    "codespace": ""
+  },
+  "tx": "CsAICr0ICikvaWJjLmFwcGxpY2F0aW9ucy50cmFuc2Zlci52MS5Nc2dUcmFuc2ZlchKPCAoIdHJhbnNmZXISCWNoYW5uZWwtMRoRCgV1bHVuYRIIOTQwMDAwMDAiLHRlcnJhMXNtaGhqOXZsdmY0YXZtODZhbHp0NmgzaHgzcm0zZXZxc3VoMGwzKj9vc21vMTBhM2s0aHZrMzdjYzRobnhjdHc0cDk1ZmhzY2QyejZoMnJteDBhdWtjNnJtOHU5cXF4OXNtZnNoN3UyBwgBEJeosCBC7AZ7Indhc20iOnsiY29udHJhY3QiOiJvc21vMTBhM2s0aHZrMzdjYzRobnhjdHc0cDk1ZmhzY2QyejZoMnJteDBhdWtjNnJtOHU5cXF4OXNtZnNoN3UiLCJtc2ciOnsic3dhcF9hbmRfYWN0aW9uIjp7InVzZXJfc3dhcCI6eyJzd2FwX2V4YWN0X2Fzc2V0X2luIjp7InN3YXBfdmVudWVfbmFtZSI6Im9zbW9zaXMtcG9vbG1hbmFnZXIiLCJvcGVyYXRpb25zIjpbeyJwb29sIjoiNTYxIiwiZGVub21faW4iOiJpYmMvMEVGMTVERjJGMDI0ODBBREUwQkI2RTg1RDlFQkI1REFFQTI4MzZEMzg2MEU5Rjk3RjlBQURFNEY1N0EzMUFBMCIsImRlbm9tX291dCI6InVvc21vIn0seyJwb29sIjoiNTYwIiwiZGVub21faW4iOiJ1b3NtbyIsImRlbm9tX291dCI6ImliYy9CRTFCQjQyRDRCRTNDMzBENTBCNjhEN0M0MURCNERGQ0U5Njc4RThFRjhDNTM5RjZFNkE5MzQ1MDQ4ODk0RkNDIn1dfX0sIm1pbl9hc3NldCI6eyJuYXRpdmUiOnsiZGVub20iOiJpYmMvQkUxQkI0MkQ0QkUzQzMwRDUwQjY4RDdDNDFEQjRERkNFOTY3OEU4RUY4QzUzOUY2RTZBOTM0NTA0ODg5NEZDQyIsImFtb3VudCI6IjkzNjI1MCJ9fSwidGltZW91dF90aW1lc3RhbXAiOjE3ODU5NTkyODkwMTY2ODQ2NDAsInBvc3Rfc3dhcF9hY3Rpb24iOnsidHJhbnNmZXIiOnsidG9fYWRkcmVzcyI6Im9zbW8xeHdsZm5obXo2cjQwbmVkeW5rdHNjMGp1eWNoc3VqN3pyMm05Y2UifX0sImFmZmlsaWF0ZXMiOlt7ImJhc2lzX3BvaW50c19mZWUiOiI1NyIsImFkZHJlc3MiOiJvc21vMWd5MzBheHp0OWRqbHFueWttbXFkam40ejY3MGN0eHN5cjk3cHZmIn0seyJiYXNpc19wb2ludHNfZmVlIjoiMTgiLCJhZGRyZXNzIjoib3NtbzE0Z2Y2eHNsd2U5cGhuMno5NjV0NGRjdTd2Y2hodGhmZ3YybGh5eSJ9XX19fX0SawpRCkYKHy9jb3Ntb3MuY3J5cHRvLnNlY3AyNTZrMS5QdWJLZXkSIwohAo9+AEMLjZB3BX9sgxDomQ+xVuKHv5GZcP/Vk6K9kl9PEgQKAgh/GMsIEhYKEAoFdWx1bmESBzM5MjE4ODAQ3LkIGkB47O1U6OS8GXttYS12165+XnAUhFv/AUS77xtsLA2ZnWZiMWgcNTH0qWKvJ8hdVxceFWXY/iiPPvgflGdJmdDp"
+}

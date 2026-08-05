@@ -1,0 +1,377 @@
+{
+  "hash": "50C50190E69FEF8919491DE2B9EDEC62558534D320041DBEAE254DA5B563CBA4",
+  "height": "67900572",
+  "index": 0,
+  "tx_result": {
+    "code": 0,
+    "data": "Ei0KKy9pYmMuY29yZS5jbGllbnQudjEuTXNnVXBkYXRlQ2xpZW50UmVzcG9uc2USMAoqL2liYy5jb3JlLmNoYW5uZWwudjEuTXNnUmVjdlBhY2tldFJlc3BvbnNlEgIIAg==",
+    "log": "",
+    "info": "",
+    "gas_wanted": "922638",
+    "gas_used": "468748",
+    "events": [
+      {
+        "type": "coin_spent",
+        "attributes": [
+          {
+            "key": "spender",
+            "value": "osmo1kd93t40mmjp64l6wth2tgrp5rtqha0rj8kk89g",
+            "index": true
+          },
+          {
+            "key": "amount",
+            "value": "27680uosmo",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "coin_received",
+        "attributes": [
+          {
+            "key": "receiver",
+            "value": "osmo17xpfvakm2amg962yls6f84z3kell8c5lczssa0",
+            "index": true
+          },
+          {
+            "key": "amount",
+            "value": "27680uosmo",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "transfer",
+        "attributes": [
+          {
+            "key": "recipient",
+            "value": "osmo17xpfvakm2amg962yls6f84z3kell8c5lczssa0",
+            "index": true
+          },
+          {
+            "key": "sender",
+            "value": "osmo1kd93t40mmjp64l6wth2tgrp5rtqha0rj8kk89g",
+            "index": true
+          },
+          {
+            "key": "amount",
+            "value": "27680uosmo",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "message",
+        "attributes": [
+          {
+            "key": "sender",
+            "value": "osmo1kd93t40mmjp64l6wth2tgrp5rtqha0rj8kk89g",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "tx",
+        "attributes": [
+          {
+            "key": "fee",
+            "value": "27680uosmo",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "tx",
+        "attributes": [
+          {
+            "key": "acc_seq",
+            "value": "osmo1kd93t40mmjp64l6wth2tgrp5rtqha0rj8kk89g/119775",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "tx",
+        "attributes": [
+          {
+            "key": "signature",
+            "value": "OhfV9oiw1rLst6ZFvdkPyrKQTDyEsl5Yi85c6fUbroZOPEeuG0cLSVlyaXKpeCo197cfeNW93upI1do0p4MaQg==",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "message",
+        "attributes": [
+          {
+            "key": "action",
+            "value": "/ibc.core.client.v1.MsgUpdateClient",
+            "index": true
+          },
+          {
+            "key": "sender",
+            "value": "osmo1kd93t40mmjp64l6wth2tgrp5rtqha0rj8kk89g",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "0",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "update_client",
+        "attributes": [
+          {
+            "key": "client_id",
+            "value": "07-tendermint-1615",
+            "index": true
+          },
+          {
+            "key": "client_type",
+            "value": "07-tendermint",
+            "index": true
+          },
+          {
+            "key": "consensus_height",
+            "value": "1-25648290",
+            "index": true
+          },
+          {
+            "key": "consensus_heights",
+            "value": "1-25648290",
+            "index": true
+          },
+          {
+            "key": "header",
+            "value": "0a262f6962632e6c69676874636c69656e74732e74656e6465726d696e742e76312e48656164657212ff3e0ad2180a9a030a04080b1004120f63686571642d6d61696e6e65742d3118a2b99d0c220c08a4a7ced30610d4ce91e7012a480a2068b88ad1a079d4206c938eec5eb8f46550d3f1ef9a40ee93306ebed373e05ea2122408011220f5196a426c28cd87b5d8e999f44d3f5fe096a669e53b271e67dc1e6f6478cf1b3220550cd4671c4e9c93ef96f0f2185372b719f96beaf960462111ff21f3235a584e3a207fb10bedf1bf79144206bbda713e7c45bd9b00aa2158deb574b7ba53d98e921442201e7e6737d0de2f978e4d1c088e1b519ebd88c942e4d8f236d158606ef7e786eb4a201e7e6737d0de2f978e4d1c088e1b519ebd88c942e4d8f236d158606ef7e786eb522047292c223f735bc85087b0bf8922d6df851c0bcf6bbd9415fb4e3793c05a85025a20f5720cdd3c529278ccc73d2063fa9d5cd4fa1d30c025a7a6b273eeb7cfbdfead6220697ac0da637a4d63975eeec4d0114ca918111c81b7b2c0dd7f9be63f9ec40b406a20e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855721402b1ccc29452f40968ee8f1492fc3faaf0bea87d12b21508a2b99d0c1a480a2088472bb8a661dbca27040363e90005ae70372191356812ab9221d745968cb1c51224080112207a2954899da7405b4abba8ae5479773ae0cf01e15a8ca12f5956c2674cbae96422680802121402b1ccc29452f40968ee8f1492fc3faaf0bea87d1a0c08aba7ced30610f6b28b970122404b4b6775d5b3024ed4fb3c8a10c53af2fcd7ff50ed6f2ca7532b47be22e38ce02ca3ad134af8768a5ee261877509d261248d4fa6893aeb23119335eaa57ddd0c2268080212145b7692aa2001b2b8b14e778e140c7ddaad0cd0221a0c08aba7ced3061090c6b8a70122403463cfc15cc1d5261ad0d8d41a3f1bcc296af32f6a4988a62b4ea06ded5abc6a36cb3c3136688ed59484bb9241b397090688a0c1361d25f31c337ded9b0a670e220f08011a0b088092b8c398feffffff01220f08011a0b088092b8c398feffffff01220f08011a0b088092b8c398feffffff01226808021214002ce029c340e1b79e1cd68c4394ab2fb0812c081a0c08aba7ced306108281ddb40122402d8a3bc4f15b1541327aeb6c02952cf11c919d127d70f9b3387fa005366ca5f25634daf82944f43b37e37de4328eed07266e5c7d030082a4c98578721a1f6d062268080212149ce4242862f7cb95b22d2ec60cb625f6b09c95621a0c08aba7ced30610ecd7fcae0122404eba5cdb60e80476122cde7b4479c84509c39ede50a08e04ec3884995f345defbd15822c7ab71b26955c635e9bcaccd39cacba1744ce911c2e354ddbf57764022268080212144fca4753f7234c575629882a226bf2cda72916131a0c08aba7ced30610f2a6d3b1012240813fa6c6ed77fc5ff164cc15cfdf6d7945856e504d3aab79aff354bcabeee0eb790fcc885944481bc73f474601edbee09a8b1162e4a0259c60af1db526d537072268080212146a886686f34a8af43c29a81da3ee2c2a98a2dba11a0c08aba7ced30610db90e4b60122406d291601ab6d87bae1d9c469fb1e4224a40b4bfe0af8bc1402e3c2c416f69d061c9df3ac8435f9cba31c70ab2e0d164da4757431bbd55688d09226f542e0a108226808021214acbf27bdb56ced96dbee2d89944833cc7a3d0e951a0c08aba7ced30610d897f0b20122402d4c9bdfe3e3f41e2d4868ec2111d5f501be9010d92304c754904a66164fe281470bfb5ed95716b4d91c4086e150904e777fc0b54c4640157a3cfa2c57149f03220f08011a0b088092b8c398feffffff012268080212144d2bea17ee6fc61a3c6717af7d4371d10db2c4a51a0c08aba7ced306109ceee7b6012240cf99b71d939c760c5665b06300ffb89ed5be96c5decad059e911116deb709fa085bf1b15d2ab3c96abb095a5598df1bb9fda64d58808d791109d06db57ae170c22680802121465b93ba6131b1037e03950e4b4461946ab70982c1a0c08aba7ced30610ed8cecad012240d992ec75bf28a061e8ccd9b43a94cd3a5d003f9f4aa7a7c5d26461581412e524c7e0a09a81351e9a3a6ea3bd4907198b5416346a014c6948f665cea6c716b109226808021214f54a1e97a327565f4b4f538f9ed9d04e7b6a3cb41a0c08aba7ced3061088b2ea950122405897417866462f5231006573d2aa1a28b5a402d4c6205da9de9c0ade2cb6bedaa6b9f77f96c617ec418d70a85153403f8f0d0752d48da38e4618aef394d8f503226808021214af635f71dfa76421673b059c71a2336d1f1cfaf61a0c08aba7ced30610aca3b38b01224079a53840b05feac26bd04c3d3e4650f9226f110c5ba94b0294b924b5e0e09308d8c93790f4d18ace1e4989353d8eca51ad77bcceb15a0942128738cd44d3880c220f08011a0b088092b8c398feffffff012268080212144d3b76e1262f8fdc363afd53888f863645ad53481a0c08aba7ced30610bdfcdbae0122409720a04f659d6b8614f2764662ef86b2be3270470b12a254c5e47103d089b3480af53ef002fd58958e7b0658eed4301a00988f99f0f207536b6c7f7c3ca81d0222680802121411feba83bc34bcd9fae1e4f9323412a03fb4af0a1a0c08aba7ced30610f1a6deae012240082d7bf42ec179fa32c26b04338afb91e1ac12cbedfb4860000ea60c82a69b9988061835239cb2d080532c67a39a6ee41b86c24050f501d067f9e29b9a751606226808021214def2c6a910edd236ef26990d20049a9abe0693f31a0c08aba7ced30610babdbea801224065eb2369f518ba0927ba4c9d48da0fc22a443abc06a25f9f57893fbf348b39cf6cedbce4d7f2113eaa159c2761058816a06f9ff3834c2c27b5c086b4f4d7cb06220f08011a0b088092b8c398feffffff01220f08011a0b088092b8c398feffffff0122680802121491178c7d49d7d6ad282ff2ca53bf6a8655ad08bd1a0c08aba7ced30610eb9b8cbe012240a38d5fff9a136bec17033a41f5bf1fb50ced154fe5da22060a7714b9a2973390f391f672c9b0b5c5a559c2c6d50df1c576ef6d256b6fd00dbac9fec2e05e580d220f08011a0b088092b8c398feffffff0122680802121402e19b309f5530b3d6a026ad57013dfbf10c25d51a0c08aba7ced30610b0cac5a9012240bd4af8e8b155976d222585da82c6887e5fa715b0d9e5bb0062ca39834a379bf3ae25d96074b70a30e14b62b9d51510adbc86d422f4e6acd926be50bc54b9f008226808021214ef71ee82744b49543e48d94b47ad85327a7e15911a0c08aba7ced30610acd882a3012240c9c610da5571c9c29540e5540a7dc0767e942b1699cf7e8a38c3869ba792829666d26a19538e2d8d0419b114330046c13d5d3140c73cf7050ac04fe611bbee0c226808021214456e865e3754f71b5dd9b1c0bdeccee0fb4c28951a0c08aba7ced3061097b1aead012240bdc86c0e9b7d36a5d3fa23fc0d116cf5c176624ef6e6fced3eb0b147dd6edfbad25417cd1b72e29df75cd590b0ee21bb2e732d59a045cc6e448e440e66249b0d220f08011a0b088092b8c398feffffff01220f08011a0b088092b8c398feffffff012268080212143eb3c5325e66a60c576afb8289d283f562cbca251a0c08aba7ced30610f185eaa701224022c3dc2a4a5155acb3138518c6a19bba274ec27ed5d361f02c1e4307de0ff4859c1cd81a7a734b1a17af0c87ad58bdb04c8c75070953b0b3a811e0e179e25b07220f08011a0b088092b8c398feffffff01220f08011a0b088092b8c398feffffff0122680802121481e39c3d2dc20f79dc0fd77a3345d7196ecaa02e1a0c08aba7ced30610e5f3f2b1012240e282a07dc714b9c917c4f67acc17845eac1437645066fbe23073c97d61a7138f43deae79616f1e57c479da52dee0c1e5ff71dbdcae08a714b1adbacc8d9c54082268080212143065c4ffa6db37055e83664bc8f1269519f30dd31a0c08aba7ced30610ac8787b6012240ac8f8bb8112db1b298cddd35f35c0dfc8b5efe36eeff93d9e0e315f4b21e06e43b35c83e2087d49103b2b6b5e97465c34ead874c09b29b06afff095d6f3f910e220f08011a0b088092b8c398feffffff012268080212149c71240e928e05e6ff33fe4304851745d4680b6c1a0c08aba7ced30610cb939fa301224033252e68abe0c155da71c4e414a4fdb77a3b10ab667e406078bc6426d50d07260b580cdebee074f5798c6fdc21e5e6b5d4536de39dd33b75608ab31729f6b50122680802121431ed02b4131b7100bcbcca5291fc3f1fdf3129f41a0c08aba7ced30610c3e2a2af012240850edc858fa25172f8867b757322ecf03512520ebe56b8a0e1faa34d5f268eb74b20d5d2e7358fa929ccd49d148479a9c213f306d36633a035d2b43aeb95ee01128e130a410a1402b1ccc29452f40968ee8f1492fc3faaf0bea87d12220a20ff9507244113bbcf416ccf9714d07d27e92a7fb11b7265e9206eb08cc0b56ac918dbc9b5adbf020a410a145b7692aa2001b2b8b14e778e140c7ddaad0cd02212220a205595a560e3bbd154ba36336c2e2efc020ca370877f60175d89c296403c8ee1de18f98bfac7ec010a410a1431cce4a7577b85c2a4153ba52c41fd609d36c0ab12220a20b6fe34794709c54a1d63e6b4295f9fd15013972bba235f34f9a70d91511007de1899b8b0c992010a410a14ce465f82fc17e71f909ae14f90acf558ba76d03f12220a20ea407f462cac6d56afcea191e0808b80c0c370449858edd47048a2cecaec31ea18f9ac96a48c010a400a14b6a4ddf725752f207ac215967e4d18779289197c12220a20ad1f46355460919484d9d01aff30fcd2914be7f018040c30285cead40a69ae46189cc89cef480a400a14002ce029c340e1b79e1cd68c4394ab2fb0812c0812220a2079725dd0495a8d2fe1aa8ffa5d9a8f82d0bc32526c869e6f86f13308166f6c2e18da92f196420a400a149ce4242862f7cb95b22d2ec60cb625f6b09c956212220a200867bfaa0bad7e32ae3d21502b7641ada3518dcc8acc4bf2ea1776257ef7567b1884e6c588410a400a144fca4753f7234c575629882a226bf2cda729161312220a204017dcb52ab58d812a28fa2dda1011c4ac9fe0a484812419b87feda00319768b1882e3dcd4400a400a146a886686f34a8af43c29a81da3ee2c2a98a2dba112220a20c170d74f2212b9fc9c87858a6191b3ab38ed578cf96272bc9f7a53f93d505ff418b3aba4e33f0a400a14acbf27bdb56ced96dbee2d89944833cc7a3d0e9512220a20ec9ffbe25b78f8187753577b5fe79d5a14ca711cae60126ea1a98fcc2f0f217e18eb9485d0380a400a14eadfc6a37a71c256b51231ecb435c14bfa01f5ad12220a2007744d3f84b4875e22eca1fec0d0ad3076a8978cc1b7e1c6171b0c235df7737618f0f8e5ce380a400a144d2bea17ee6fc61a3c6717af7d4371d10db2c4a512220a200d27a948a9db97d871e4f3aa583d6b50894d7493da3f2d8b42b7d61f2c9647c018f1aaf5e3360a400a1465b93ba6131b1037e03950e4b4461946ab70982c12220a204219e541ee03fd5476f0e3219635023c4160b5397cbb788341d3be009f87ff5c18e3ebc2e3340a400a14f54a1e97a327565f4b4f538f9ed9d04e7b6a3cb412220a2071a3ecf3f7b26f9ebc50036e9cadcf0c999137728311fbd9a49ed409c899087c18c6aabcae340a400a14af635f71dfa76421673b059c71a2336d1f1cfaf612220a20d3801b99cd795b3a8e0bb7a028fa775123fb2e2d0ca3e635be5e1aea4a59967018f186c8ab340a400a1472aa61db2588da8e7c5a8f7274abde2b5c56239512220a20f142390c99b6f6a56b3e6653f18b83d39c1139ae3fff71b175f8ff0c9452ab0f188acfbabe330a400a144d3b76e1262f8fdc363afd53888f863645ad534812220a201b1a9a3d268d9baf7d564ead2f7cc9a556282ac0caccbd53797875f296c0d27c18fdcaf8882f0a400a1411feba83bc34bcd9fae1e4f9323412a03fb4af0a12220a2072a035b2b75d18815d6fdd187098193b94e3471e5cc5ab351be46e57f76c313618e6a4c48f260a400a14def2c6a910edd236ef26990d20049a9abe0693f312220a2045474bf7e13f0fda2f03deec1afd07881a1c0d16eb1c0b67a6b81a51f7f0697e18c3c29cbd210a400a1449e98f7b03ea899e225059164df30f7916a5277312220a2057bb6fe6d64f40abd61fd22b9826e00cc15638dee28ed262cb7bdf779b8c2e6618f1e4f8ed190a400a14a0624845d29244f98e6b965d97988646769a1bb512220a20334f42d58724f3a8811c8bd120c04afb908b749bbe72e1f9da7b7168182ad44118e2a9eaa0190a400a1491178c7d49d7d6ad282ff2ca53bf6a8655ad08bd12220a20987a348633a4178d5dc0f6305c3b4d7542c8c9d4aefbdf81d60f6f2a2f4ffb2518dcb4acec110a400a147723c4fc02e65ea18e48176a5e0ced0b0b6fe00d12220a203381705d31a46d9dd0f26cdd0767b8ba3dfef5ee5a4722aa101783fe4bc7798518c5b584c30e0a400a1402e19b309f5530b3d6a026ad57013dfbf10c25d512220a20285028ad8580012d155b9caa03faf9b1d875f0ab07d96ef44f9283ca945e545418ef9cdfd70d0a400a14ef71ee82744b49543e48d94b47ad85327a7e159112220a206915eec56f15ac4f17af1f2a1c3136a5affa4a10a0a1ebd3b6fd0e8263a77ede18e0b0ecfe0c0a400a14456e865e3754f71b5dd9b1c0bdeccee0fb4c289512220a20c585e2a4a4d66fd6680abeb6ff994e72917bd3016db178a24f478c925ff98bc118fbbacd9f0b0a400a14db1d3747f5f489cc49b7873c816846982c1f3e2512220a204132875eacf6a2756b9c395a9ee0cd833399e135b7a978a5379b18009fce5c2f18bb939ce5060a400a14b1515b1dc1bb9adabf9506e3ce16f4c51885d32912220a201ee9e2708a280d3d85a4db044c18abd44ebcd55233b12c1d21e2d632cb175f88188aa1a4b7010a400a143eb3c5325e66a60c576afb8289d283f562cbca2512220a20463c0a802f3ff2951aba2fb7b6f3f689a90dcf87140011566f0340ff43fd5f0018f0ebb7ac010a3f0a14b0dde8c8b15bfa490b851db6daded0ff917e760112220a207f06f23bf33025094c7e36158d3db6ef070eef6d34d6e766b20cb2b30876381718c1f7cf3b0a3f0a147d2eef9bd8cd55a09aaa6089cbb1006daf47d49812220a207db96a15028fb9a975430eb8cd3db7c0a61bfa5fbacf7b49165b6cc8ad4d69ae18ecc4f6330a3f0a1481e39c3d2dc20f79dc0fd77a3345d7196ecaa02e12220a20f171b28ff8ec32ab613d9c7e7ddf0fd0b2bf990ab30f18742f4762922f7b1a5618b49bc5090a3f0a143065c4ffa6db37055e83664bc8f1269519f30dd312220a206bb3073e0b23351d611d4e6f88826eebd9676e4452a0f21e74f71870fa75a5f31898dab9090a3f0a14d9259838c20c3567908d0ea09ce271f75604931512220a20e56e8c432e3c4f09b76df0a4c30660ff221796d84bfe623fa7e95aff413fba9818a1cab0070a3f0a149c71240e928e05e6ff33fe4304851745d4680b6c12220a20c27ab8ffbee360036300747eb05f038ffb6b365232bfbd527fd52c1c47feb19e18f5e9b6030a3e0a1431ed02b4131b7100bcbcca5291fc3f1fdf3129f412220a206097305c6a5ba14256f115963ea5133a86c1d2a6380899d5e9d58c2ddd52bd7718c2850612410a1402b1ccc29452f40968ee8f1492fc3faaf0bea87d12220a20ff9507244113bbcf416ccf9714d07d27e92a7fb11b7265e9206eb08cc0b56ac918dbc9b5adbf0218efeede888b0e1a0708011097b99d0c228d130a410a1402b1ccc29452f40968ee8f1492fc3faaf0bea87d12220a20ff9507244113bbcf416ccf9714d07d27e92a7fb11b7265e9206eb08cc0b56ac918dbc9b5adbf020a410a145b7692aa2001b2b8b14e778e140c7ddaad0cd02212220a205595a560e3bbd154ba36336c2e2efc020ca370877f60175d89c296403c8ee1de18f98bfac7ec010a410a1431cce4a7577b85c2a4153ba52c41fd609d36c0ab12220a20b6fe34794709c54a1d63e6b4295f9fd15013972bba235f34f9a70d91511007de1899b8b0c992010a410a14ce465f82fc17e71f909ae14f90acf558ba76d03f12220a20ea407f462cac6d56afcea191e0808b80c0c370449858edd47048a2cecaec31ea18f9ac96a48c010a400a14b6a4ddf725752f207ac215967e4d18779289197c12220a20ad1f46355460919484d9d01aff30fcd2914be7f018040c30285cead40a69ae46189cc89cef480a400a14002ce029c340e1b79e1cd68c4394ab2fb0812c0812220a2079725dd0495a8d2fe1aa8ffa5d9a8f82d0bc32526c869e6f86f13308166f6c2e18da92f196420a400a149ce4242862f7cb95b22d2ec60cb625f6b09c956212220a200867bfaa0bad7e32ae3d21502b7641ada3518dcc8acc4bf2ea1776257ef7567b1884e6c588410a400a144fca4753f7234c575629882a226bf2cda729161312220a204017dcb52ab58d812a28fa2dda1011c4ac9fe0a484812419b87feda00319768b1882e3dcd4400a400a146a886686f34a8af43c29a81da3ee2c2a98a2dba112220a20c170d74f2212b9fc9c87858a6191b3ab38ed578cf96272bc9f7a53f93d505ff418b3aba4e33f0a400a14acbf27bdb56ced96dbee2d89944833cc7a3d0e9512220a20ec9ffbe25b78f8187753577b5fe79d5a14ca711cae60126ea1a98fcc2f0f217e18eb9485d0380a400a14eadfc6a37a71c256b51231ecb435c14bfa01f5ad12220a2007744d3f84b4875e22eca1fec0d0ad3076a8978cc1b7e1c6171b0c235df7737618f0f8e5ce380a400a144d2bea17ee6fc61a3c6717af7d4371d10db2c4a512220a200d27a948a9db97d871e4f3aa583d6b50894d7493da3f2d8b42b7d61f2c9647c018f1aaf5e3360a400a1465b93ba6131b1037e03950e4b4461946ab70982c12220a204219e541ee03fd5476f0e3219635023c4160b5397cbb788341d3be009f87ff5c18e3ebc2e3340a400a14f54a1e97a327565f4b4f538f9ed9d04e7b6a3cb412220a2071a3ecf3f7b26f9ebc50036e9cadcf0c999137728311fbd9a49ed409c899087c18c6aabcae340a400a14af635f71dfa76421673b059c71a2336d1f1cfaf612220a20d3801b99cd795b3a8e0bb7a028fa775123fb2e2d0ca3e635be5e1aea4a59967018f186c8ab340a400a1472aa61db2588da8e7c5a8f7274abde2b5c56239512220a20f142390c99b6f6a56b3e6653f18b83d39c1139ae3fff71b175f8ff0c9452ab0f188acfbabe330a400a144d3b76e1262f8fdc363afd53888f863645ad534812220a201b1a9a3d268d9baf7d564ead2f7cc9a556282ac0caccbd53797875f296c0d27c18fdcaf8882f0a400a1411feba83bc34bcd9fae1e4f9323412a03fb4af0a12220a2072a035b2b75d18815d6fdd187098193b94e3471e5cc5ab351be46e57f76c313618e6a4c48f260a400a14def2c6a910edd236ef26990d20049a9abe0693f312220a2045474bf7e13f0fda2f03deec1afd07881a1c0d16eb1c0b67a6b81a51f7f0697e18c3c29cbd210a400a1449e98f7b03ea899e225059164df30f7916a5277312220a2057bb6fe6d64f40abd61fd22b9826e00cc15638dee28ed262cb7bdf779b8c2e6618f1e4f8ed190a400a14a0624845d29244f98e6b965d97988646769a1bb512220a20334f42d58724f3a8811c8bd120c04afb908b749bbe72e1f9da7b7168182ad44118e2a9eaa0190a400a1491178c7d49d7d6ad282ff2ca53bf6a8655ad08bd12220a20987a348633a4178d5dc0f6305c3b4d7542c8c9d4aefbdf81d60f6f2a2f4ffb2518dcb4acec110a400a147723c4fc02e65ea18e48176a5e0ced0b0b6fe00d12220a203381705d31a46d9dd0f26cdd0767b8ba3dfef5ee5a4722aa101783fe4bc7798518c5b584c30e0a400a1402e19b309f5530b3d6a026ad57013dfbf10c25d512220a20285028ad8580012d155b9caa03faf9b1d875f0ab07d96ef44f9283ca945e545418ef9cdfd70d0a400a14ef71ee82744b49543e48d94b47ad85327a7e159112220a206915eec56f15ac4f17af1f2a1c3136a5affa4a10a0a1ebd3b6fd0e8263a77ede18e0b0ecfe0c0a400a14456e865e3754f71b5dd9b1c0bdeccee0fb4c289512220a20c585e2a4a4d66fd6680abeb6ff994e72917bd3016db178a24f478c925ff98bc118fbbacd9f0b0a400a14db1d3747f5f489cc49b7873c816846982c1f3e2512220a204132875eacf6a2756b9c395a9ee0cd833399e135b7a978a5379b18009fce5c2f18bb939ce5060a400a14b1515b1dc1bb9adabf9506e3ce16f4c51885d32912220a201ee9e2708a280d3d85a4db044c18abd44ebcd55233b12c1d21e2d632cb175f88188aa1a4b7010a400a143eb3c5325e66a60c576afb8289d283f562cbca2512220a20463c0a802f3ff2951aba2fb7b6f3f689a90dcf87140011566f0340ff43fd5f0018f0ebb7ac010a3f0a14b0dde8c8b15bfa490b851db6daded0ff917e760112220a207f06f23bf33025094c7e36158d3db6ef070eef6d34d6e766b20cb2b30876381718c1f7cf3b0a3f0a147d2eef9bd8cd55a09aaa6089cbb1006daf47d49812220a207db96a15028fb9a975430eb8cd3db7c0a61bfa5fbacf7b49165b6cc8ad4d69ae18ecc4f6330a3f0a1481e39c3d2dc20f79dc0fd77a3345d7196ecaa02e12220a20f171b28ff8ec32ab613d9c7e7ddf0fd0b2bf990ab30f18742f4762922f7b1a5618b49bc5090a3f0a143065c4ffa6db37055e83664bc8f1269519f30dd312220a206bb3073e0b23351d611d4e6f88826eebd9676e4452a0f21e74f71870fa75a5f31898dab9090a3f0a14d9259838c20c3567908d0ea09ce271f75604931512220a20e56e8c432e3c4f09b76df0a4c30660ff221796d84bfe623fa7e95aff413fba9818a1cab0070a3f0a149c71240e928e05e6ff33fe4304851745d4680b6c12220a20c27ab8ffbee360036300747eb05f038ffb6b365232bfbd527fd52c1c47feb19e18f5e9b6030a3e0a1431ed02b4131b7100bcbcca5291fc3f1fdf3129f412220a206097305c6a5ba14256f115963ea5133a86c1d2a6380899d5e9d58c2ddd52bd7718c2850612400a14b6a4ddf725752f207ac215967e4d18779289197c12220a20ad1f46355460919484d9d01aff30fcd2914be7f018040c30285cead40a69ae46189cc89cef4818efeede888b0e",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "0",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "message",
+        "attributes": [
+          {
+            "key": "module",
+            "value": "ibc_client",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "0",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "message",
+        "attributes": [
+          {
+            "key": "action",
+            "value": "/ibc.core.channel.v1.MsgRecvPacket",
+            "index": true
+          },
+          {
+            "key": "sender",
+            "value": "osmo1kd93t40mmjp64l6wth2tgrp5rtqha0rj8kk89g",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "1",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "recv_packet",
+        "attributes": [
+          {
+            "key": "packet_data",
+            "value": "{\"data\":\"CtEBCp0BCPkJEkRpYmMvN0EwOEM2RjExRUYwRjU5RUI4NDFCOUY3ODhBODdFQzlGMjM2MUM3RDk3MDMxNTdFQzEzRDk0MERDNTMwMzFGQRpEaWJjLzQ5OEEwNzUxQzc5OEEwRDlBMzg5QUEzNjkxMTIzREFEQTU3REFBNEZFMTY1RDVDNzU4OTQ1MDVCODc2QkE2RTQiDAjips7TBhDi46+tAhIvL29zbW9zaXMudHdhcC52MWJldGExLlF1ZXJ5L0FyaXRobWV0aWNUd2FwVG9Ob3c=\",\"memo\":\"\"}",
+            "index": true
+          },
+          {
+            "key": "packet_data_hex",
+            "value": "7b2264617461223a22437445424370304243506b4a456b5270596d4d764e3045774f454d32526a457852555977526a5535525549344e4446434f5559334f4468424f446446517a6c474d6a4d324d554d3352446b334d444d784e546446517a457a52446b304d4552444e544d774d7a46475152704561574a6a4c7a51354f4545774e7a5578517a63354f45457752446c424d7a67355155457a4e6a6b784d54497a5245464551545533524546424e455a464d545931524456444e7a55344f5451314d4456434f446332516b45325254516944416a69707337544268446934362b74416849764c32397a6257397a61584d7564486468634335324d574a6c644745784c6c46315a584a354c3046796158526f6257563061574e55643246775647394f6233633d222c226d656d6f223a22227d",
+            "index": true
+          },
+          {
+            "key": "packet_timeout_height",
+            "value": "0-0",
+            "index": true
+          },
+          {
+            "key": "packet_timeout_timestamp",
+            "value": "1785959626632025570",
+            "index": true
+          },
+          {
+            "key": "packet_sequence",
+            "value": "936977",
+            "index": true
+          },
+          {
+            "key": "packet_src_port",
+            "value": "feeabs",
+            "index": true
+          },
+          {
+            "key": "packet_src_channel",
+            "value": "channel-39",
+            "index": true
+          },
+          {
+            "key": "packet_dst_port",
+            "value": "icqhost",
+            "index": true
+          },
+          {
+            "key": "packet_dst_channel",
+            "value": "channel-105897",
+            "index": true
+          },
+          {
+            "key": "packet_channel_ordering",
+            "value": "ORDER_UNORDERED",
+            "index": true
+          },
+          {
+            "key": "packet_connection",
+            "value": "connection-1268",
+            "index": true
+          },
+          {
+            "key": "connection_id",
+            "value": "connection-1268",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "1",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "message",
+        "attributes": [
+          {
+            "key": "module",
+            "value": "ibc_channel",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "1",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "write_acknowledgement",
+        "attributes": [
+          {
+            "key": "packet_data",
+            "value": "{\"data\":\"CtEBCp0BCPkJEkRpYmMvN0EwOEM2RjExRUYwRjU5RUI4NDFCOUY3ODhBODdFQzlGMjM2MUM3RDk3MDMxNTdFQzEzRDk0MERDNTMwMzFGQRpEaWJjLzQ5OEEwNzUxQzc5OEEwRDlBMzg5QUEzNjkxMTIzREFEQTU3REFBNEZFMTY1RDVDNzU4OTQ1MDVCODc2QkE2RTQiDAjips7TBhDi46+tAhIvL29zbW9zaXMudHdhcC52MWJldGExLlF1ZXJ5L0FyaXRobWV0aWNUd2FwVG9Ob3c=\",\"memo\":\"\"}",
+            "index": true
+          },
+          {
+            "key": "packet_data_hex",
+            "value": "7b2264617461223a22437445424370304243506b4a456b5270596d4d764e3045774f454d32526a457852555977526a5535525549344e4446434f5559334f4468424f446446517a6c474d6a4d324d554d3352446b334d444d784e546446517a457a52446b304d4552444e544d774d7a46475152704561574a6a4c7a51354f4545774e7a5578517a63354f45457752446c424d7a67355155457a4e6a6b784d54497a5245464551545533524546424e455a464d545931524456444e7a55344f5451314d4456434f446332516b45325254516944416a69707337544268446934362b74416849764c32397a6257397a61584d7564486468634335324d574a6c644745784c6c46315a584a354c3046796158526f6257563061574e55643246775647394f6233633d222c226d656d6f223a22227d",
+            "index": true
+          },
+          {
+            "key": "packet_timeout_height",
+            "value": "0-0",
+            "index": true
+          },
+          {
+            "key": "packet_timeout_timestamp",
+            "value": "1785959626632025570",
+            "index": true
+          },
+          {
+            "key": "packet_sequence",
+            "value": "936977",
+            "index": true
+          },
+          {
+            "key": "packet_src_port",
+            "value": "feeabs",
+            "index": true
+          },
+          {
+            "key": "packet_src_channel",
+            "value": "channel-39",
+            "index": true
+          },
+          {
+            "key": "packet_dst_port",
+            "value": "icqhost",
+            "index": true
+          },
+          {
+            "key": "packet_dst_channel",
+            "value": "channel-105897",
+            "index": true
+          },
+          {
+            "key": "packet_ack",
+            "value": "{\"result\":\"eyJkYXRhIjoiQ2hFNkR3b05NVFF5TVRNd05URTBOVFEzT1E9PSJ9\"}",
+            "index": true
+          },
+          {
+            "key": "packet_ack_hex",
+            "value": "7b22726573756c74223a2265794a6b59585268496a6f69513268464e6b52336230354e564646355456524e643035555254424f5646457a5431453950534a39227d",
+            "index": true
+          },
+          {
+            "key": "packet_channel_ordering",
+            "value": "ORDER_UNORDERED",
+            "index": true
+          },
+          {
+            "key": "packet_connection",
+            "value": "connection-1268",
+            "index": true
+          },
+          {
+            "key": "connection_id",
+            "value": "connection-1268",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "1",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "message",
+        "attributes": [
+          {
+            "key": "module",
+            "value": "ibc_channel",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "1",
+            "index": true
+          }
+        ]
+      }
+    ],
+    "codespace": ""
+  },
+  "tx": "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hQYSQAoUtqTd9yV1LyB6whWWfk0Yd5KJGXwSIgogrR9GNVRgkZSE2dAa/zD80pFL5/AYBAwwKFzq1ApprkYYnMic70gY7+7eiIsOGitvc21vMWtkOTN0NDBtbWpwNjRsNnd0aDJ0Z3JwNXJ0cWhhMHJqOGtrODlnCrEOCiIvaWJjLmNvcmUuY2hhbm5lbC52MS5Nc2dSZWN2UGFja2V0EooOCvECCJGYORIGZmVlYWJzGgpjaGFubmVsLTM5IgdpY3Fob3N0Kg5jaGFubmVsLTEwNTg5NzKxAnsiZGF0YSI6IkN0RUJDcDBCQ1BrSkVrUnBZbU12TjBFd09FTTJSakV4UlVZd1JqVTVSVUk0TkRGQ09VWTNPRGhCT0RkRlF6bEdNak0yTVVNM1JEazNNRE14TlRkRlF6RXpSRGswTUVSRE5UTXdNekZHUVJwRWFXSmpMelE1T0VFd056VXhRemM1T0VFd1JEbEJNemc1UVVFek5qa3hNVEl6UkVGRVFUVTNSRUZCTkVaRk1UWTFSRFZETnpVNE9UUTFNRFZDT0RjMlFrRTJSVFFpREFqaXBzN1RCaERpNDYrdEFoSXZMMjl6Ylc5emFYTXVkSGRoY0M1Mk1XSmxkR0V4TGxGMVpYSjVMMEZ5YVhSb2JXVjBhV05VZDJGd1ZHOU9iM2M9IiwibWVtbyI6IiJ9OgBA4qvdxJaawOQYEt0KCtkICtYICj1jb21taXRtZW50cy9wb3J0cy9mZWVhYnMvY2hhbm5lbHMvY2hhbm5lbC0zOS9zZXF1ZW5jZXMvOTM2OTc3EiAjl1RfkrzD7260fEuVMCg5S9sfv+yVZgNwA8xrOdmoJBoOCAEYASABKgYAAsLyuhgiLAgBEigCBMLyuhggt2AQq/LB6CwnHxQpIXOGwl9cHn6xg0IbbwMF9DEr/P4gIiwIARIoBAjC8roYIHbEp36PPIb2KWPnmw40bZ1p/6FApddgRg/XrzZHsmkxICIuCAESBwYMwvK6GCAaISDSSK/svnW3tM7lQAMWJoTXehvM8A8jkqIe61dZvm27ECIsCAESKAgSwvK6GCCe47go0H62f50kEFIyjV437b1b2ypFcIqMdF9YlHUXuSAiLAgBEigKKsLyuhggH4KXlAjwuR+XIFEvLfC6zI+0guERYlxXp/aSKfD21DMgIiwIARIoDELC8roYIJtOHek1a0Ra6JMsZyL/mSsPiYjv9/wBLbwig8DhBVupICItCAESKQ6iAcLyuhggsuxswtAyLJlz6gFYO9ANMMoITAXUWJUcttGEEywzHwMgIi8IARIIENIBwvK6GCAaISC3imwxXo6/9bofTjUwpZSw3N67hgsm7W2jayT1MBynGyItCAESKRLuA8LyuhggYhYJuPODbi6kovJmYjan5TK0XsYcQigY/nQ4GsUQQ+sgIi0IARIpFI4GwvK6GCDoqQvOUIXDDV4IBSuH56Zay0cISbs4dgNQ4JgyuYmc9SAiLQgBEikW2g7C8roYIJyVa34PER1s1/Af9Qv2lMjjZ/iLblwgzDG+7pX/w7SLICItCAESKRiUFsLyuhgg4PdZ+6Um9GEDqnkXiTJpJrD5wt9CMpLEfYfbs6VDpd8gIi0IARIpGtoqwvK6GCDPpPQrtDoC8+8IiPBu6lKZghbuc7imftznHmYHJj5XlyAiLwgBEggcpD3C8roYIBohIAZCVdPcNE+f0i7AK2reWQCbxq7Kp6l22ajmPSkxXb8FIi0IARIpHr5uwvK6GCB9YxH+rxrA2cQDDUx1a8KXHkFDZ5EaPKScPm4RN7BiHyAiLggBEiog1KwCwvK6GCCmv3OWimibmkoZc6sdJdl5XEF4LEDRot2nm/xiupQkciAiMAgBEgkiqM0EwvK6GCAaISCA+QprbIhXi+VwL9Tc7QNlCuviDrbJZnqAkydesQUihSIuCAESKiTI1QfC8roYIHHtCGDuUIqVACzcqOrmGbmwkp4ZRvpfmRWWkxo9HhVGICIwCAESCSb0xwvC8roYIBohIAC8qAbvf9XQEYFZcazcDT4eDPHAQEV41k+evSu1XcqcIi4IARIqKIiFFsLyuhggk55TATMGYyb9n88LX9Nc8qn/TYj5E3FOV8u9diosE0AgIi4IARIqKuqwMsLyuhggKXItyc+6yk2zJdgTw9BNJJH4JQrxLSUiacoYrz5N52ogCv4BCvsBCgNpYmMSIIwtiZkdyrpnVcfnBlGgA6G8ZkxPUiM02PnlcI1/2Fu+GgkIARgBIAEqAQAiJQgBEiEBBrmcDYEZ/x7by+Fl0PGTN9u8CA5nfIjleqKudn6/Dw8iJwgBEgEBGiA/QlDnRTleURqAStt4U8KmDmgUdHsBjxA5lWKNICRkOyInCAESAQEaIBUXcv3/EmAfg/eWcpF2PnIPzICrsnvu4diS5qA3sDCIIicIARIBARogO8tpsoMasczhfUDUHLNyWqX3Rq+Z+eRFBuXbR/I8O30iJQgBEiEB4rxIAD+yOa7lNt7GWDbPUmF13t6zDF1pfqKoiglQmCMaBwgBEKK5nQwiK29zbW8xa2Q5M3Q0MG1tanA2NGw2d3RoMnRncnA1cnRxaGEwcmo4a2s4OWcSN2hlcm1lcyAxLjEzLjIrYmFiM2I4MCAoaHR0cHM6Ly9oZXJtZXMuaW5mb3JtYWwuc3lzdGVtcykSagpSCkYKHy9jb3Ntb3MuY3J5cHRvLnNlY3AyNTZrMS5QdWJLZXkSIwohAomNgVBiMuUEbZBNbg1WrzlTXtpq8KEoKevN8xkwqGgkEgQKAggBGN+nBxIUCg4KBXVvc21vEgUyNzY4MBCOqDgaQDoX1faIsNay7LemRb3ZD8qykEw8hLJeWIvOXOn1G66GTjxHrhtHC0lZcmlyqXgqNfe3H3jVvd7qSNXaNKeDGkI="
+}

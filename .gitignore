@@ -12,6 +12,13 @@ dist
 dist-ssr
 *.local
 
+# Secrets / local runtime config
+.env
+server/.env
+
+# Agent worktrees
+.claude/worktrees/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

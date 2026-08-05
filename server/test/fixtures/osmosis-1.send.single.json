@@ -1,0 +1,432 @@
+{
+  "hash": "03BC983644A161E2702719A07F3A6CEB4B2DF5A3D26967F520406ADD3FCD5CB0",
+  "height": "67900576",
+  "index": 0,
+  "tx_result": {
+    "code": 0,
+    "data": "EjgKMS9pYmMuYXBwbGljYXRpb25zLnRyYW5zZmVyLnYxLk1zZ1RyYW5zZmVyUmVzcG9uc2USAwioLw==",
+    "log": "",
+    "info": "",
+    "gas_wanted": "306966",
+    "gas_used": "215126",
+    "events": [
+      {
+        "type": "coin_spent",
+        "attributes": [
+          {
+            "key": "spender",
+            "value": "osmo1df3rwtcmyfqank87az7k38dw5mz2glgjtq98p4",
+            "index": true
+          },
+          {
+            "key": "amount",
+            "value": "15195uosmo",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "coin_received",
+        "attributes": [
+          {
+            "key": "receiver",
+            "value": "osmo17xpfvakm2amg962yls6f84z3kell8c5lczssa0",
+            "index": true
+          },
+          {
+            "key": "amount",
+            "value": "15195uosmo",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "transfer",
+        "attributes": [
+          {
+            "key": "recipient",
+            "value": "osmo17xpfvakm2amg962yls6f84z3kell8c5lczssa0",
+            "index": true
+          },
+          {
+            "key": "sender",
+            "value": "osmo1df3rwtcmyfqank87az7k38dw5mz2glgjtq98p4",
+            "index": true
+          },
+          {
+            "key": "amount",
+            "value": "15195uosmo",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "message",
+        "attributes": [
+          {
+            "key": "sender",
+            "value": "osmo1df3rwtcmyfqank87az7k38dw5mz2glgjtq98p4",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "tx",
+        "attributes": [
+          {
+            "key": "fee",
+            "value": "15195uosmo",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "tx",
+        "attributes": [
+          {
+            "key": "acc_seq",
+            "value": "osmo1df3rwtcmyfqank87az7k38dw5mz2glgjtq98p4/3335",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "tx",
+        "attributes": [
+          {
+            "key": "signature",
+            "value": "pkQlPlBetzZSU2MsihyAO1w9jADMHNREolfZyRJsx+IFJrhWr1o4I/M7yNg5VIuVpzwscZ1xM6MchJA0lGV7VA==",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "message",
+        "attributes": [
+          {
+            "key": "action",
+            "value": "/ibc.applications.transfer.v1.MsgTransfer",
+            "index": true
+          },
+          {
+            "key": "sender",
+            "value": "osmo1df3rwtcmyfqank87az7k38dw5mz2glgjtq98p4",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "0",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "coin_spent",
+        "attributes": [
+          {
+            "key": "spender",
+            "value": "osmo1df3rwtcmyfqank87az7k38dw5mz2glgjtq98p4",
+            "index": true
+          },
+          {
+            "key": "amount",
+            "value": "261000000ibc/32C4AEE2B3C4F767A351FA821AB0140B10CB690CDED27D9FCC857859B44432B9",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "0",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "coin_received",
+        "attributes": [
+          {
+            "key": "receiver",
+            "value": "osmo1yl6hdjhmkf37639730gffanpzndzdpmhxy9ep3",
+            "index": true
+          },
+          {
+            "key": "amount",
+            "value": "261000000ibc/32C4AEE2B3C4F767A351FA821AB0140B10CB690CDED27D9FCC857859B44432B9",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "0",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "transfer",
+        "attributes": [
+          {
+            "key": "recipient",
+            "value": "osmo1yl6hdjhmkf37639730gffanpzndzdpmhxy9ep3",
+            "index": true
+          },
+          {
+            "key": "sender",
+            "value": "osmo1df3rwtcmyfqank87az7k38dw5mz2glgjtq98p4",
+            "index": true
+          },
+          {
+            "key": "amount",
+            "value": "261000000ibc/32C4AEE2B3C4F767A351FA821AB0140B10CB690CDED27D9FCC857859B44432B9",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "0",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "message",
+        "attributes": [
+          {
+            "key": "sender",
+            "value": "osmo1df3rwtcmyfqank87az7k38dw5mz2glgjtq98p4",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "0",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "coin_spent",
+        "attributes": [
+          {
+            "key": "spender",
+            "value": "osmo1yl6hdjhmkf37639730gffanpzndzdpmhxy9ep3",
+            "index": true
+          },
+          {
+            "key": "amount",
+            "value": "261000000ibc/32C4AEE2B3C4F767A351FA821AB0140B10CB690CDED27D9FCC857859B44432B9",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "0",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "burn",
+        "attributes": [
+          {
+            "key": "burner",
+            "value": "osmo1yl6hdjhmkf37639730gffanpzndzdpmhxy9ep3",
+            "index": true
+          },
+          {
+            "key": "amount",
+            "value": "261000000ibc/32C4AEE2B3C4F767A351FA821AB0140B10CB690CDED27D9FCC857859B44432B9",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "0",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "sudo",
+        "attributes": [
+          {
+            "key": "_contract_address",
+            "value": "osmo17r7qdw2zk6jyw62cvwm6flmhtj9q7zd26r8zc6sqyf0pnaq46cfss8hgxg",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "0",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "wasm",
+        "attributes": [
+          {
+            "key": "_contract_address",
+            "value": "osmo17r7qdw2zk6jyw62cvwm6flmhtj9q7zd26r8zc6sqyf0pnaq46cfss8hgxg",
+            "index": true
+          },
+          {
+            "key": "method",
+            "value": "try_transfer",
+            "index": true
+          },
+          {
+            "key": "channel_id",
+            "value": "channel-106313",
+            "index": true
+          },
+          {
+            "key": "denom",
+            "value": "ibc/32C4AEE2B3C4F767A351FA821AB0140B10CB690CDED27D9FCC857859B44432B9",
+            "index": true
+          },
+          {
+            "key": "quota",
+            "value": "none",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "0",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "send_packet",
+        "attributes": [
+          {
+            "key": "packet_data",
+            "value": "{\"amount\":\"261000000\",\"denom\":\"transfer/channel-106313/ulume\",\"receiver\":\"lumera1df3rwtcmyfqank87az7k38dw5mz2glgjmykve4\",\"sender\":\"osmo1df3rwtcmyfqank87az7k38dw5mz2glgjtq98p4\"}",
+            "index": true
+          },
+          {
+            "key": "packet_data_hex",
+            "value": "7b22616d6f756e74223a22323631303030303030222c2264656e6f6d223a227472616e736665722f6368616e6e656c2d3130363331332f756c756d65222c227265636569766572223a226c756d65726131646633727774636d796671616e6b3837617a376b33386477356d7a32676c676a6d796b766534222c2273656e646572223a226f736d6f31646633727774636d796671616e6b3837617a376b33386477356d7a32676c676a747139387034227d",
+            "index": true
+          },
+          {
+            "key": "packet_timeout_height",
+            "value": "1-6311762",
+            "index": true
+          },
+          {
+            "key": "packet_timeout_timestamp",
+            "value": "0",
+            "index": true
+          },
+          {
+            "key": "packet_sequence",
+            "value": "6056",
+            "index": true
+          },
+          {
+            "key": "packet_src_port",
+            "value": "transfer",
+            "index": true
+          },
+          {
+            "key": "packet_src_channel",
+            "value": "channel-106313",
+            "index": true
+          },
+          {
+            "key": "packet_dst_port",
+            "value": "transfer",
+            "index": true
+          },
+          {
+            "key": "packet_dst_channel",
+            "value": "channel-0",
+            "index": true
+          },
+          {
+            "key": "packet_channel_ordering",
+            "value": "ORDER_UNORDERED",
+            "index": true
+          },
+          {
+            "key": "packet_connection",
+            "value": "connection-10931",
+            "index": true
+          },
+          {
+            "key": "connection_id",
+            "value": "connection-10931",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "0",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "message",
+        "attributes": [
+          {
+            "key": "module",
+            "value": "ibc_channel",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "0",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "ibc_transfer",
+        "attributes": [
+          {
+            "key": "sender",
+            "value": "osmo1df3rwtcmyfqank87az7k38dw5mz2glgjtq98p4",
+            "index": true
+          },
+          {
+            "key": "receiver",
+            "value": "lumera1df3rwtcmyfqank87az7k38dw5mz2glgjmykve4",
+            "index": true
+          },
+          {
+            "key": "amount",
+            "value": "261000000",
+            "index": true
+          },
+          {
+            "key": "denom",
+            "value": "ibc/32C4AEE2B3C4F767A351FA821AB0140B10CB690CDED27D9FCC857859B44432B9",
+            "index": true
+          },
+          {
+            "key": "memo",
+            "value": "",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "0",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "message",
+        "attributes": [
+          {
+            "key": "module",
+            "value": "transfer",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "0",
+            "index": true
+          }
+        ]
+      }
+    ],
+    "codespace": ""
+  },
+  "tx": "CpMCCoACCikvaWJjLmFwcGxpY2F0aW9ucy50cmFuc2Zlci52MS5Nc2dUcmFuc2ZlchLSAQoIdHJhbnNmZXISDmNoYW5uZWwtMTA2MzEzGlEKRGliYy8zMkM0QUVFMkIzQzRGNzY3QTM1MUZBODIxQUIwMTQwQjEwQ0I2OTBDREVEMjdEOUZDQzg1Nzg1OUI0NDQzMkI5EgkyNjEwMDAwMDAiK29zbW8xZGYzcnd0Y215ZnFhbms4N2F6N2szOGR3NW16MmdsZ2p0cTk4cDQqLWx1bWVyYTFkZjNyd3RjbXlmcWFuazg3YXo3azM4ZHc1bXoyZ2xnam15a3ZlNDIHCAEQ0p6BAxIJT3Ntb3Npc0ZFGOWpsCASaQpRCkYKHy9jb3Ntb3MuY3J5cHRvLnNlY3AyNTZrMS5QdWJLZXkSIwohAp0vwi89jqnjWDq2a1R+Y/ItJdoEzJiahj4CwPZuqzxFEgQKAgh/GIcaEhQKDgoFdW9zbW8SBTE1MTk1EJbeEhpApkQlPlBetzZSU2MsihyAO1w9jADMHNREolfZyRJsx+IFJrhWr1o4I/M7yNg5VIuVpzwscZ1xM6MchJA0lGV7VA=="
+}
