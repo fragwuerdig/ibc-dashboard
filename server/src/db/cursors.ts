@@ -20,6 +20,30 @@ export async function readCursor(
   return rows.length > 0 ? Number(rows[0]!.last_height) : null;
 }
 
+/**
+ * Records the coverage bounds a chain is working within.
+ *
+ * Kept next to the cursor so progress can be computed entirely from Postgres.
+ * The head moves constantly, so this is refreshed on every coverage probe.
+ */
+export async function writeProgress(
+  db: DbPool | DbClient,
+  chainId: string,
+  phase: CursorPhase,
+  floorHeight: number,
+  headHeight: number,
+): Promise<void> {
+  await db.query(
+    `INSERT INTO chain_cursors (chain_id, phase, last_height, floor_height, head_height, updated_at)
+     VALUES ($1, $2, $3, $3, $4, now())
+     ON CONFLICT (chain_id, phase) DO UPDATE
+       SET floor_height = EXCLUDED.floor_height,
+           head_height  = EXCLUDED.head_height,
+           updated_at   = now()`,
+    [chainId, phase, floorHeight, headHeight],
+  );
+}
+
 export async function writeCursor(
   db: DbPool | DbClient,
   chainId: string,

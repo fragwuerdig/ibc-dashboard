@@ -17,6 +17,9 @@ export interface ChainConfig {
   name: string;
   icon: string;
   explorerUrlTxLookup: string;
+  /** Rough seconds per block. Only used to express a backlog in chain time,
+   *  which is far more readable than a raw block count. */
+  avgBlockSeconds: number;
 }
 
 export interface RelayerConfig {
@@ -104,21 +107,25 @@ export const CHAINS: Record<string, ChainConfig> = {
     name: "Terra Classic",
     icon: "/chains/columbus-5.svg",
     explorerUrlTxLookup: "https://finder.terraclassic.community/mainnet/tx/",
+    avgBlockSeconds: 6,
   },
   "osmosis-1": {
     name: "Osmosis",
     icon: "/chains/osmosis.svg",
     explorerUrlTxLookup: "https://www.mintscan.io/osmosis/txs/",
+    avgBlockSeconds: 1,
   },
   "axelar-dojo-1": {
     name: "Axelar",
     icon: "/chains/axelar.svg",
     explorerUrlTxLookup: "https://axelarscan.io/tx/",
+    avgBlockSeconds: 5,
   },
   "noble-1": {
     name: "Noble",
     icon: "/chains/noble.svg",
     explorerUrlTxLookup: "https://www.mintscan.io/noble/txs/",
+    avgBlockSeconds: 1,
   },
 }
 

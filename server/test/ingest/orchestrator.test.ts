@@ -191,7 +191,9 @@ describe('backfillChain', () => {
       backfillChain(chain('columbus-5'), client, { chains: [], config, pool: broken }),
     ).rejects.toThrow('db down');
 
-    expect(await readCursor(pool, 'columbus-5', 'backfill')).toBeNull();
+    // The coverage bounds are recorded up front, which seeds the cursor at the
+    // floor. What must not happen is advancing past a window that failed.
+    expect(await readCursor(pool, 'columbus-5', 'backfill')).toBe(100);
   });
 
   it('re-running a completed range writes no duplicate rows', async () => {

@@ -1,12 +1,13 @@
 import type { ChainConfig } from '../config/chains.js';
 import type { AppConfig } from '../config/env.js';
 import { decodeTx, type PacketKey } from '../decode/events.js';
-import { readCursor, writeCursor } from '../db/cursors.js';
+import { readCursor, writeCursor, writeProgress } from '../db/cursors.js';
 import { attachTimes, insertLegs, insertSends } from '../db/legs.js';
 import { withTransaction, type DbPool } from '../db/pool.js';
 import { bumpRollups } from '../db/rollups.js';
 import { deriveTransfersForKeys, refreshChannelPeers } from '../db/transfers.js';
 import { recordGap } from '../db/gaps.js';
+import { recordProgressSample } from '../db/progress.js';
 import { logger } from '../log.js';
 import { CircuitOpenError, RpcClient, RpcError } from '../rpc/client.js';
 import {
@@ -111,6 +112,9 @@ export async function backfillChain(
   let cursor = (await readCursor(deps.pool, chain.id, 'backfill')) ?? floor;
   if (cursor < floor) cursor = floor;
 
+  // Persist the bounds so progress is computable from Postgres alone.
+  await writeProgress(deps.pool, chain.id, 'backfill', floor, head);
+
   let window = deps.config.backfillWindow;
 
   if (!options.quiet) {
@@ -136,6 +140,7 @@ export async function backfillChain(
     // been recorded in ingest_gaps, so progress does not depend on every
     // range being ingestable.
     await writeCursor(deps.pool, chain.id, 'backfill', bounds.maxHeight);
+    await recordProgressSample(deps.pool, chain.id, bounds.maxHeight, head);
 
     cursor = bounds.maxHeight;
     window = nextWindow(window, found);

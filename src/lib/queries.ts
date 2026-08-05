@@ -84,6 +84,29 @@ export async function fetchDailyBinnedTransactions(
     return response.data as { day: string; tx_count: number }[];
 }
 
+export interface ChainIndexStatus {
+    chain_id: string,
+    floor_height: string | null,
+    last_height: string,
+    head_height: string | null,
+    /** Timestamp of the newest indexed relay leg on this chain. */
+    indexed_through: string | null,
+    updated_at: string,
+    age_seconds: number,
+    open_gaps: number,
+    gap_heights: number,
+    /** Seconds until this chain reaches head at the recently observed rate.
+     *  Null while there is too little history, or when the gap is not closing. */
+    eta_seconds: number | null,
+    /** False when the gap is flat or widening. Null while still measuring. */
+    converging: boolean | null
+}
+
+export async function fetchIndexStatus() {
+    const response = await axios.get(`${API_URL}/status`);
+    return (response.data as { chains: ChainIndexStatus[] }).chains;
+}
+
 export async function fetchNumRelayedTransactions(
     relayers?: string[]
 ) {
