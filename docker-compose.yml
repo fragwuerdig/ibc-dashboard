@@ -67,7 +67,12 @@ services:
     environment:
       ROLE: api
     ports:
-      - '${API_PORT:-8080}:8080'
+      # API_BIND_IP narrows this to one host interface -- 127.0.0.1 to reach it
+      # only from this host, an internal address to keep it off the public one.
+      - target: 8080
+        published: '${API_PORT:-8080}'
+        host_ip: '${API_BIND_IP:-0.0.0.0}'
+        protocol: tcp
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -94,7 +99,10 @@ services:
         # proxies it. Set this only to point the build at a different host.
         VITE_API_URL: ${VITE_API_URL-}
     ports:
-      - '${WEB_PORT:-3000}:80'
+      - target: 80
+        published: '${WEB_PORT:-3000}'
+        host_ip: '${WEB_BIND_IP:-0.0.0.0}'
+        protocol: tcp
     depends_on:
       - api
     healthcheck:

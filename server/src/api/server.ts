@@ -173,6 +173,8 @@ function send(res: import('node:http').ServerResponse, status: number, body: unk
 
 export function startApi(pool: DbPool, config: AppConfig): Server {
   const server = createApiServer(pool, config);
-  server.listen(config.port, () => logger.info('api listening', { port: config.port }));
+  server.listen(config.port, config.host, () =>
+    logger.info('api listening', { host: config.host, port: config.port }),
+  );
   return server;
 }

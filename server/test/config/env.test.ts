@@ -45,4 +45,16 @@ describe('env config', () => {
   it('reads an optional stop height when provided', () => {
     expect(loadConfig({ ...base, BACKFILL_STOP_HEIGHT: '12345' }).backfillStopHeight).toBe(12_345);
   });
+
+  it('binds every interface unless HOST narrows it', () => {
+    expect(loadConfig(base).host).toBe('0.0.0.0');
+    expect(loadConfig({ ...base, HOST: '127.0.0.1' }).host).toBe('127.0.0.1');
+    expect(loadConfig({ ...base, HOST: '10.18.24.5' }).host).toBe('10.18.24.5');
+    expect(loadConfig({ ...base, HOST: '::1' }).host).toBe('::1');
+  });
+
+  it('points a host:port HOST at PORT rather than binding to nothing', () => {
+    expect(() => loadConfig({ ...base, HOST: '10.18.24.5:8080' })).toThrow(/set the port in PORT/);
+    expect(() => loadConfig({ ...base, HOST: '' })).toThrow(InvalidEnvError);
+  });
 });
