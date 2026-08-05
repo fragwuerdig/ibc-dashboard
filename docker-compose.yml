@@ -83,5 +83,27 @@ services:
       start_period: 10s
     restart: unless-stopped
 
+  # The dashboard, plus the nginx that fronts the API on the same origin.
+  # This is the only port that needs publishing for normal use.
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+      args:
+        # Empty means the built assets call the API relatively, and nginx
+        # proxies it. Set this only to point the build at a different host.
+        VITE_API_URL: ${VITE_API_URL-}
+    ports:
+      - '${WEB_PORT:-3000}:80'
+    depends_on:
+      - api
+    healthcheck:
+      test: ['CMD', 'wget', '--spider', '-q', 'http://127.0.0.1/']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+
 volumes:
   pgdata:

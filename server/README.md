@@ -16,13 +16,29 @@ docker compose up -d
 docker compose logs -f indexer
 ```
 
-Three services come up: `postgres`, a one-shot `migrate`, and `indexer`.
+Five services come up: `postgres`, a one-shot `migrate`, `indexer`, `api`,
+and `web`. The dashboard is at `http://localhost:${WEB_PORT:-3000}`.
+
+`web` serves the built frontend through nginx and proxies the API on the same
+origin, so the browser makes relative requests and no hostname is baked into
+the bundle. `VITE_API_URL` overrides that at build time if the API lives
+elsewhere; left empty it stays same-origin.
+
 Backfill state lives entirely in Postgres, so the indexer can be stopped and
-restarted freely — it resumes from its committed cursor.
+restarted freely — it resumes from its committed cursor. Set
+`BACKFILL_STOP_HEIGHT` to bound a run for smoke testing.
 
-Set `BACKFILL_STOP_HEIGHT` to bound a run for smoke testing.
+## Watching it
 
-The `api` service lands with the HTTP unit.
+    curl localhost:3000/status     # per-chain cursor age and open gaps
+    curl localhost:3000/health     # database reachability
+
+`/status` is the one to watch. `/health` only proves the database answers, so
+it stays green while a chain is stalled or dead.
+
+Ranges that could not be ingested are recorded in `ingest_gaps` rather than
+skipped silently — a gap is otherwise indistinguishable from a quiet period
+once the cursor has moved past it.
 
 ## Local development
 

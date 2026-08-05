@@ -1,5 +1,9 @@
 
-export const API_URL = "https://ibc-api.luncgoblins.com"
+// Set VITE_API_URL at build time to point the dashboard elsewhere. An empty
+// value makes requests same-origin, which is how the Docker stack serves the
+// site and the API together behind one nginx. Unset keeps the public host, so
+// an external build is unaffected.
+export const API_URL = import.meta.env.VITE_API_URL ?? "https://ibc-api.luncgoblins.com"
 
 export interface CoinConfig {
   symbol: string;
