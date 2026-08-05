@@ -1,0 +1,59 @@
+# Backend stack: database, migrations, ingestion.
+#
+# The API service lands with the HTTP unit; until then this stack's job is to
+# bank history. Backfill state lives entirely in Postgres, so the indexer can
+# be stopped and restarted freely -- it resumes from its committed cursor.
+#
+#   cp .env.example .env   # then edit
+#   docker compose up -d
+#   docker compose logs -f indexer
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ibc
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ibc}
+      POSTGRES_DB: ibc
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ibc -d ibc']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+    # Not published by default. Uncomment to inspect the database from the
+    # host; it binds to loopback only.
+    # ports:
+    #   - '127.0.0.1:5432:5432'
+
+  # Runs to completion before either application service starts. Two services
+  # racing to migrate a fresh database is the failure this prevents.
+  migrate:
+    build:
+      context: ./server
+    command: ['node', 'dist/db/migrate.js']
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+
+  indexer:
+    build:
+      context: ./server
+    command: ['node', 'dist/main.js']
+    env_file:
+      - .env
+    environment:
+      ROLE: ingest
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    stop_grace_period: 30s
+
+volumes:
+  pgdata:
