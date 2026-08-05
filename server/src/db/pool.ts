@@ -11,6 +11,14 @@ const { Pool, types } = pg;
 types.setTypeParser(20, (value) => value);
 types.setTypeParser(1700, (value) => value);
 
+/**
+ * DATE (oid 1082) is parsed into a Date at *local* midnight, so reading it
+ * back through toISOString() reports the previous day in any timezone behind
+ * UTC of the server. The daily rollup is bucketed in UTC and the API returns
+ * `day` as a string, so the raw value is the correct thing to carry.
+ */
+types.setTypeParser(1082, (value) => value);
+
 export type DbPool = pg.Pool;
 export type DbClient = pg.PoolClient;
 
