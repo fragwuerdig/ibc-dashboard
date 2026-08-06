@@ -5,6 +5,7 @@ import { createPool } from './db/pool.js';
 import { runFeeBackfill } from './ingest/fees.js';
 import { runIngestion } from './ingest/pipeline.js';
 import { logger } from './log.js';
+import { startPricePoller } from './prices/poller.js';
 
 async function main(): Promise<void> {
   const config = loadConfig();
@@ -22,6 +23,14 @@ async function main(): Promise<void> {
   }
 
   const server = config.role === 'api' || config.role === 'both' ? startApi(pool, config) : null;
+
+  // Prices are cached in Postgres so no request touches a provider on the read
+  // path, the same rule that keeps RPC nodes off it.
+  const stopPrices = startPricePoller(pool, {
+    intervalMs: config.priceRefreshSeconds * 1000,
+    baseUrl: config.priceApiUrl ?? undefined,
+    signal: shutdown.signal,
+  });
 
   try {
     if (config.role === 'ingest' || config.role === 'both') {
@@ -44,6 +53,7 @@ async function main(): Promise<void> {
       });
     }
   } finally {
+    stopPrices();
     server?.close();
     await pool.end();
   }

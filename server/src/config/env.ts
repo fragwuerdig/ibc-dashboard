@@ -19,6 +19,8 @@ export interface AppConfig {
   readonly port: number;
   readonly host: string;
   readonly corsOrigin: string;
+  readonly priceRefreshSeconds: number;
+  readonly priceApiUrl: string | null;
 }
 
 export class MissingEnvError extends Error {
@@ -49,6 +51,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     port: positiveInt(env, 'PORT', 8080),
     host: parseHost(env.HOST ?? '0.0.0.0'),
     corsOrigin: env.CORS_ORIGIN ?? '*',
+    priceRefreshSeconds: positiveInt(env, 'PRICE_REFRESH_SECONDS', 300),
+    priceApiUrl: env.PRICE_API_URL === undefined || env.PRICE_API_URL === '' ? null : env.PRICE_API_URL,
   };
 }
 
