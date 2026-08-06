@@ -12,6 +12,10 @@ export interface AppConfig {
   readonly rpcMaxRetries: number;
   readonly backfillWindow: number;
   readonly backfillStopHeight: number | null;
+  /** Runs the fee recovery pass over already-indexed history. Off by default:
+   *  it re-downloads roughly two million transactions and should be started
+   *  deliberately, and paused without stopping leg ingestion. */
+  readonly feeBackfill: boolean;
   readonly port: number;
   readonly host: string;
   readonly corsOrigin: string;
@@ -41,6 +45,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     rpcMaxRetries: positiveInt(env, 'RPC_MAX_RETRIES', 5),
     backfillWindow: positiveInt(env, 'BACKFILL_WINDOW', 10_000),
     backfillStopHeight: optionalPositiveInt(env, 'BACKFILL_STOP_HEIGHT'),
+    feeBackfill: parseBoolean(env, 'FEE_BACKFILL', false),
     port: positiveInt(env, 'PORT', 8080),
     host: parseHost(env.HOST ?? '0.0.0.0'),
     corsOrigin: env.CORS_ORIGIN ?? '*',
@@ -85,6 +90,14 @@ function positiveInt(env: NodeJS.ProcessEnv, name: string, fallback: number): nu
     throw new InvalidEnvError(name, raw, 'a positive integer');
   }
   return parsed;
+}
+
+function parseBoolean(env: NodeJS.ProcessEnv, name: string, fallback: boolean): boolean {
+  const raw = env[name];
+  if (raw === undefined || raw === '') return fallback;
+  if (raw === 'true' || raw === '1') return true;
+  if (raw === 'false' || raw === '0') return false;
+  throw new InvalidEnvError(name, raw, 'true | false | 1 | 0');
 }
 
 function optionalPositiveInt(env: NodeJS.ProcessEnv, name: string): number | null {
