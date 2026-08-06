@@ -18,6 +18,8 @@ const SIGNER_ACTIONS = new Set([
   '/ibc.applications.transfer.v1.MsgTransfer',
 ]);
 
+const CLIENT_UPDATE_ACTION = '/ibc.core.client.v1.MsgUpdateClient';
+
 export interface PacketKey {
   srcPort: string;
   srcChannel: string;
@@ -49,9 +51,34 @@ export interface DecodedSend extends PacketKey {
   raw: unknown;
 }
 
+export interface FeeCoin {
+  denom: string;
+  /** Kept as a string: 18-decimal denominations exceed the safe integer range. */
+  amount: string;
+}
+
+/**
+ * What one relayer transaction cost, at transaction grain.
+ *
+ * A relay transaction commonly carries several packet messages under a single
+ * fee, so this is deliberately not per-leg -- summing a per-leg copy would
+ * multiply the same spend by the batching factor.
+ */
+export interface DecodedFee {
+  chainId: string;
+  txHash: string;
+  height: number;
+  payer: string;
+  coins: FeeCoin[];
+  gasWanted: number | null;
+  gasUsed: number | null;
+}
+
 export interface DecodedTx {
   legs: DecodedLeg[];
   sends: DecodedSend[];
+  /** Null when the transaction is not relayer spend -- see `decodeTx`. */
+  fee: DecodedFee | null;
 }
 
 export function attributeMap(event: RpcEvent): Record<string, string> {
@@ -75,7 +102,7 @@ export function decodeTx(chainId: string, tx: RpcTx): DecodedTx {
   const sends: DecodedSend[] = [];
 
   // A failed transaction changes no state, so it relayed nothing.
-  if (tx.tx_result.code !== 0) return { legs, sends };
+  if (tx.tx_result.code !== 0) return { legs, sends, fee: null };
 
   const events = tx.tx_result.events;
   const height = Number(tx.height);
@@ -114,7 +141,96 @@ export function decodeTx(chainId: string, tx: RpcTx): DecodedTx {
     }
   });
 
-  return { legs, sends };
+  return { legs, sends, fee: decodeFee(chainId, tx, events, legs.length > 0) };
+}
+
+/**
+ * The transaction's fee, when the transaction is relayer spend.
+ *
+ * Qualification is the whole point of this function. The ingester searches for
+ * MsgTransfer alongside the packet messages, and a transfer is a *user*
+ * paying to start a transfer -- counting it would attribute the sender's cost
+ * to the relayer. A transaction qualifies when it delivered a packet or
+ * updated a light client; relayers pay for the latter continuously even with
+ * nothing to relay, and those transactions carry no legs at all.
+ */
+function decodeFee(
+  chainId: string,
+  tx: RpcTx,
+  events: readonly RpcEvent[],
+  hasLegs: boolean,
+): DecodedFee | null {
+  if (!hasLegs && !hasClientUpdate(events)) return null;
+
+  const payer = findFeePayer(events) ?? findAccSeqAddress(events);
+  if (!payer) return null; // Without a payer the row cannot answer "whose cost is this".
+
+  return {
+    chainId,
+    txHash: tx.hash,
+    height: Number(tx.height),
+    payer,
+    coins: parseCoins(findFeeValue(events)),
+    gasWanted: optionalInt(tx.tx_result.gas_wanted),
+    gasUsed: optionalInt(tx.tx_result.gas_used),
+  };
+}
+
+function hasClientUpdate(events: readonly RpcEvent[]): boolean {
+  return events.some(
+    (event) =>
+      event.type === 'update_client' ||
+      (event.type === 'message' && attributeMap(event).action === CLIENT_UPDATE_ACTION),
+  );
+}
+
+function findFeeValue(events: readonly RpcEvent[]): string {
+  for (const event of events) {
+    if (event.type !== 'tx') continue;
+    const fee = attributeMap(event).fee;
+    if (fee !== undefined) return fee;
+  }
+  return '';
+}
+
+/**
+ * Payer of last resort, read from `acc_seq`.
+ *
+ * Osmosis emits no `fee_payer` attribute at all, but every chain here emits
+ * `acc_seq` as `<address>/<sequence>`, so the address is recoverable.
+ */
+function findAccSeqAddress(events: readonly RpcEvent[]): string | null {
+  for (const event of events) {
+    if (event.type !== 'tx') continue;
+    const accSeq = attributeMap(event).acc_seq;
+    const address = accSeq?.split('/')[0];
+    if (address) return address;
+  }
+  return null;
+}
+
+/**
+ * Parses a Cosmos coin list such as `1742uaxl` or `1000uatom,500uosmo`.
+ *
+ * An empty fee is legal and means zero -- Noble emits it. Denominations are
+ * not restricted to `u`-prefixed symbols: `weth-wei` and `ibc/<hash>` both
+ * appear in the recorded fixtures, so everything after the leading digits is
+ * the denomination.
+ */
+export function parseCoins(value: string): FeeCoin[] {
+  const coins: FeeCoin[] = [];
+  for (const part of value.split(',')) {
+    const match = /^(\d+)(.+)$/.exec(part.trim());
+    if (!match) continue;
+    coins.push({ amount: match[1]!, denom: match[2]! });
+  }
+  return coins;
+}
+
+function optionalInt(value: string | undefined): number | null {
+  if (value === undefined || value === '') return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
 }
 
 /**
