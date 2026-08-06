@@ -84,22 +84,33 @@ export async function fetchDailyBinnedTransactions(
     return response.data as { day: string; tx_count: number }[];
 }
 
-export interface ChainIndexStatus {
-    chain_id: string,
-    floor_height: string | null,
+/** One catch-up component of a chain: capture or derive. */
+export interface ComponentStatus {
     last_height: string,
+    floor_height: string | null,
     head_height: string | null,
-    /** Timestamp of the newest indexed relay leg on this chain. */
-    indexed_through: string | null,
-    updated_at: string,
-    age_seconds: number,
-    open_gaps: number,
-    gap_heights: number,
-    /** Seconds until this chain reaches head at the recently observed rate.
-     *  Null while there is too little history, or when the gap is not closing. */
+    updated_at: string | null,
+    age_seconds: number | null,
+    /** Seconds until this component reaches its own target at the recently
+     *  observed rate. Null while there is too little history, or when the gap
+     *  is not closing. */
     eta_seconds: number | null,
     /** False when the gap is flat or widening. Null while still measuring. */
     converging: boolean | null
+}
+
+export interface ChainIndexStatus {
+    chain_id: string,
+    /** Timestamp of the newest derived leg -- how current the data on the other
+     *  tabs actually is, which follows derivation rather than capture. */
+    indexed_through: string | null,
+    open_gaps: number,
+    gap_heights: number,
+    /** Walks the node and archives what it finds. Its target is the chain head. */
+    capture: ComponentStatus | null,
+    /** Rebuilds the served tables from the archive. Its target is the capture
+     *  cursor, so it can be complete while capture is still running. */
+    derive: ComponentStatus | null
 }
 
 export async function fetchIndexStatus() {

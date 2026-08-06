@@ -16,14 +16,16 @@ export default function IndexStatusView() {
         <CardHeader className="pb-4 border-b">
           <CardTitle className="text-xl font-semibold flex justify-between items-center">
             Index Status
-            <InfoTooltip info="How far each chain has been indexed. The indexer walks every chain from the earliest block its node still retains up to the current head, then follows the head. A chain still catching up shows partial data in the other views — and a transfer only appears once both of its chains have been indexed over the same period.
+            <InfoTooltip info="How far each chain has been indexed. Each chain has two components that catch up separately. Chain capture reads the node and archives every IBC transaction, working from the earliest block the node still retains up to the current head. Cache build then rebuilds the tables this dashboard reads, following behind capture at its own pace.
 
-Progress is written one committed window of blocks at a time, so a backfilling chain's timestamp updates far less often than this page does. A chain that is following head reports in every few seconds." />
+A chain can be fully captured while its cache is still building — the data is safe, but the other views are still filling in. A transfer only appears once both of its chains have been derived over the same period.
+
+Progress is written one committed window at a time, so a catching-up chain's timestamp updates far less often than this page does." />
           </CardTitle>
           <p className="text-sm text-muted-foreground mt-1">
-            This page reloads every {REFRESH_MS / 1000} seconds. Each chain's own
-            timestamp only moves when the indexer commits a batch of blocks, so it
-            can lag by minutes while a chain is backfilling.
+            This page reloads every {REFRESH_MS / 1000} seconds. Each component's
+            own timestamp only moves when it commits a batch of blocks, so it can
+            lag by minutes while a chain is catching up.
           </p>
         </CardHeader>
 

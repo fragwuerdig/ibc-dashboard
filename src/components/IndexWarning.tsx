@@ -3,7 +3,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { CHAINS } from "@/lib/config"
 import { useIndexStatus } from "@/providers/IndexStatusProvider"
 import { useNav } from "@/providers/NavProvider"
-import { stateOf } from "./IndexStatusCard"
+import { chainIsCurrent } from "@/lib/indexStatus"
 
 /**
  * Flags that at least one chain is not yet indexed to head. Shown in the header
@@ -19,7 +19,9 @@ export default function IndexWarning() {
   // an unreachable indexer would be guesswork.
   if (loading || error) return null
 
-  const incomplete = chains.filter((chain) => stateOf(chain) !== "live")
+  // Derivation is what fills the tables the other tabs read, so a chain fully
+  // captured but only half derived still thins out every view.
+  const incomplete = chains.filter((chain) => !chainIsCurrent(chain))
   if (incomplete.length === 0) return null
 
   const names = incomplete.map((chain) => CHAINS[chain.chain_id]?.name ?? chain.chain_id)
