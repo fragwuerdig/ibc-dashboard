@@ -217,7 +217,9 @@ Each line is one transaction record: the chain, the transaction as the node retu
 **Requirements:** R11, R12, R13, R14, R15, R16
 **Dependencies:** U3, U4
 **Files:** `server/src/ingest/derive.ts`, `server/src/ingest/pipeline.ts`, `server/src/db/rollups.ts`, `server/test/ingest/derive.test.ts`
-**Approach:** Walk archived ranges under a derive cursor clamped to the capture cursor, decoding each segment and writing legs, sends, transfers, and fees in one transaction per range. Ranges recorded as capture gaps are skipped. Channel-peer refresh keeps whatever cadence it has at merge time rather than moving to the per-range path.
+**Approach:** Walk archived ranges under a derive cursor clamped to the capture cursor, decoding each segment and writing legs, sends, transfers, and fees in one transaction per range. Ranges recorded as capture gaps are skipped.
+
+The periodic channel-topology rebuild and unresolved-transfer pass move here with the leg writing they belong to. They currently run every hundred windows inside the shared walk, gated to the backfill phase; once capture and derivation are separate jobs, that gate disappears because only derivation writes legs and sends at all.
 **Patterns to follow:** the existing per-window transaction boundary and rollup bumping in `server/src/ingest/orchestrator.ts`; `deriveAllTransfers` and `rebuildRollups` in `server/src/db/` for whole-history rebuilds.
 **Test scenarios:**
 - Deriving an archived range produces the same legs, sends, transfers, and fees the current pipeline produces from the same transactions.
@@ -228,6 +230,8 @@ Each line is one transaction record: the chain, the transaction as the node retu
 - A batched relay transaction still yields one fee and several legs.
 - Rollup totals after a full rebuild equal the totals produced incrementally.
 - Derivation follows capture at head, picking up newly committed segments without restart.
+- The topology rebuild runs on its periodic cadence during derivation and not once per range.
+- A transfer whose destination leg is never archived still resolves its destination chain from topology.
 
 ### U6. Retire the fee-specific pass
 
@@ -294,7 +298,7 @@ Each line is one transaction record: the chain, the transaction as the node retu
 - **This restructures the ingestion path that is currently banking perishable history.** The capture job must be running before the old pipeline is retired, or the window where neither is capturing is permanently lost.
 - **Derivation over all history is itself a long job**, reading tens of gigabytes and writing millions of rows. It is local and restartable, so the risk is duration rather than loss.
 - **Two jobs against one database doubles the write contention** during the initial rebuild, when capture and derivation are both running flat out over history.
-- **`e7ffc57` on `feat/ibc-indexer-ingestion` touches the same walk this plan restructures.** Merge that branch before starting, or the conflict lands in the most delicate file in the repo.
+- **The walk has accumulated per-phase gates** — progress sampling and the topology rebuild are both conditional on the backfill phase, because a generic walk runs work that only one phase needs. Splitting into two jobs should remove those gates rather than add a third; a gate surviving into the new shape is a sign the split is incomplete.
 
 ---
 
@@ -325,7 +329,8 @@ Code the implementation builds on:
 
 - `server/src/ingest/orchestrator.ts` — the walk, its bisection and gap handling, and the processor injection this plan extends.
 - `server/src/ingest/pipeline.ts` — per-chain supervision and the tail loop both jobs reuse.
-- `server/src/db/legs.ts`, `server/src/db/rollups.ts`, `server/src/db/transfers.ts` — the idempotent insert and rebuild paths derivation depends on for R14.
+- `server/src/db/legs.ts`, `server/src/db/rollups.ts` — the idempotent insert and rebuild paths derivation depends on for R14.
+- `server/src/db/transfers.ts` — `rebuildChannelPeers`, `deriveUnresolvedTransfers`, `deriveTransfersForKeys`, and `deriveAllTransfers`. The last is the whole-history path U5 needs; the first two are the periodic pair that moves into the derive job.
 - `server/src/api/server.ts` — the per-chain status query and its convergence estimate, duplicated per component in U7.
 - `src/components/IndexStatusCard.tsx` — the progress, backlog, and estimate helpers the two-track card reuses.
 - `docs/plans/2026-08-06-001-feat-relaying-fees-plan.md` — the fee work this supersedes in part.
