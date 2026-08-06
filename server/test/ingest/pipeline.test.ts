@@ -3,9 +3,9 @@ import type { ChainConfig } from '../../src/config/chains.js';
 import { loadConfig } from '../../src/config/env.js';
 import { readCursor } from '../../src/db/cursors.js';
 import { listOpenGaps } from '../../src/db/gaps.js';
-import type { DbPool } from '../../src/db/pool.js';
-import { backfillChain } from '../../src/ingest/orchestrator.js';
-import { restartDelayMs, runIngestion } from '../../src/ingest/pipeline.js';
+import { withTransaction, type DbPool } from '../../src/db/pool.js';
+import { walkChain, type WalkOptions } from '../../src/ingest/orchestrator.js';
+import { restartDelayMs, runJob, type IngestJob } from '../../src/ingest/pipeline.js';
 import { RpcClient } from '../../src/rpc/client.js';
 import { setupDb, truncateAll, TEST_DATABASE_URL } from '../db/helpers.js';
 
@@ -83,6 +83,12 @@ function client(fetchImpl: typeof fetch): RpcClient {
   });
 }
 
+/** These suites cover the walk's failure containment and per-chain
+ *  supervision. What a window does with its transactions is covered by the
+ *  capture and derive suites. */
+const WALK: WalkOptions = { phase: 'capture', processWindow: async () => undefined };
+const WALK_JOB: IngestJob = { name: 'test', ...WALK };
+
 beforeEach(() => truncateAll(pool));
 afterAll(() => pool.end());
 
@@ -90,9 +96,9 @@ describe('window failure containment', () => {
   it('isolates an unreadable range instead of failing the whole chain', async () => {
     // Broken: [1000, 1300). Readable: [1300, 5000).
     const node = crashingNode({ earliest: 1000, latest: 5000, brokenBelow: 1300 });
-    const outcome = await backfillChain(chain('osmosis-1'), client(node.fetchImpl), {
+    const outcome = await walkChain(chain('osmosis-1'), client(node.fetchImpl), {
       chains: [], config, pool,
-    });
+    }, WALK);
 
     expect(outcome.status).toBe('complete');
     expect(outcome.lastHeight).toBe(5000);
@@ -109,7 +115,7 @@ describe('window failure containment', () => {
 
   it('records the node error so the gap is diagnosable', async () => {
     const node = crashingNode({ earliest: 1000, latest: 2000, brokenBelow: 1200 });
-    await backfillChain(chain('osmosis-1'), client(node.fetchImpl), { chains: [], config, pool });
+    await walkChain(chain('osmosis-1'), client(node.fetchImpl), { chains: [], config, pool }, WALK);
 
     const gaps = await listOpenGaps(pool, 'osmosis-1');
     expect(gaps[0]?.reason).toMatch(/nil pointer dereference/);
@@ -117,20 +123,20 @@ describe('window failure containment', () => {
 
   it('advances the cursor past an unreadable range so progress continues', async () => {
     const node = crashingNode({ earliest: 1000, latest: 4000, brokenBelow: 1500 });
-    await backfillChain(chain('osmosis-1'), client(node.fetchImpl), { chains: [], config, pool });
+    await walkChain(chain('osmosis-1'), client(node.fetchImpl), { chains: [], config, pool }, WALK);
 
-    expect(await readCursor(pool, 'osmosis-1', 'backfill')).toBe(4000);
+    expect(await readCursor(pool, 'osmosis-1', 'capture')).toBe(4000);
   });
 
   it('bumps the attempt count rather than duplicating a repeated gap', async () => {
     const node = crashingNode({ earliest: 1000, latest: 2000, brokenBelow: 1200 });
     const deps = { chains: [], config, pool };
 
-    await backfillChain(chain('osmosis-1'), client(node.fetchImpl), deps);
+    await walkChain(chain('osmosis-1'), client(node.fetchImpl), deps, WALK);
     const first = await listOpenGaps(pool, 'osmosis-1');
 
     await pool.query('DELETE FROM chain_cursors');
-    await backfillChain(chain('osmosis-1'), client(node.fetchImpl), deps);
+    await walkChain(chain('osmosis-1'), client(node.fetchImpl), deps, WALK);
     const second = await listOpenGaps(pool, 'osmosis-1');
 
     expect(second).toHaveLength(first.length);
@@ -146,8 +152,14 @@ describe('window failure containment', () => {
       connect: () => Promise.reject(new Error('db down')),
     } as unknown as DbPool;
 
+    // A processor that writes, so the broken pool is actually reached.
+    const writing: WalkOptions = {
+      phase: 'capture',
+      processWindow: (_chain, d) => withTransaction(d.pool, async () => undefined),
+    };
+
     await expect(
-      backfillChain(chain('osmosis-1'), client(node.fetchImpl), { chains: [], config, pool: broken }),
+      walkChain(chain('osmosis-1'), client(node.fetchImpl), { chains: [], config, pool: broken }, writing),
     ).rejects.toThrow('db down');
 
     expect(await listOpenGaps(pool, 'osmosis-1')).toHaveLength(0);
@@ -159,7 +171,7 @@ describe('chain supervision', () => {
     let attempts = 0;
     const sleep = vi.fn(async () => undefined);
 
-    await runIngestion({
+    await runJob(WALK_JOB, {
       chains: [chain('osmosis-1')],
       config,
       pool,
@@ -180,7 +192,7 @@ describe('chain supervision', () => {
     const healthy = crashingNode({ earliest: 1000, latest: 1500, brokenBelow: 0 });
     let healthyRuns = 0;
 
-    await runIngestion({
+    await runJob(WALK_JOB, {
       chains: [chain('osmosis-1'), chain('columbus-5')],
       config,
       pool,
@@ -198,7 +210,7 @@ describe('chain supervision', () => {
 
     // The healthy chain committed its cursor despite the other chain failing.
     expect(healthyRuns).toBeGreaterThan(0);
-    expect(await readCursor(pool, 'columbus-5', 'backfill')).toBe(1500);
+    expect(await readCursor(pool, 'columbus-5', 'capture')).toBe(1500);
   });
 
   it('stops promptly on the shutdown signal', async () => {
@@ -206,7 +218,7 @@ describe('chain supervision', () => {
     controller.abort();
     let made = 0;
 
-    await runIngestion({
+    await runJob(WALK_JOB, {
       chains: [chain('osmosis-1')],
       config,
       pool,

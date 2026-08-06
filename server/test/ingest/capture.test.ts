@@ -213,7 +213,7 @@ describe('capture job', () => {
   });
 
   it('advances its own cursor and leaves other phases alone', async () => {
-    await writeCursor(pool, 'columbus-5', 'backfill', 600);
+    await writeCursor(pool, 'columbus-5', 'derive', 600);
 
     await runJob(
       CAPTURE_JOB,
@@ -221,7 +221,7 @@ describe('capture job', () => {
     );
 
     expect(await readCursor(pool, 'columbus-5', 'capture')).toBe(2000);
-    expect(await readCursor(pool, 'columbus-5', 'backfill')).toBe(600);
+    expect(await readCursor(pool, 'columbus-5', 'derive')).toBe(600);
   });
 
   it('writes an empty segment for a quiet range rather than none', async () => {

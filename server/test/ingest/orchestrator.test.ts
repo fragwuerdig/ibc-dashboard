@@ -2,8 +2,8 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import type { ChainConfig } from '../../src/config/chains.js';
 import { loadConfig } from '../../src/config/env.js';
 import { readCursor } from '../../src/db/cursors.js';
-import type { DbPool } from '../../src/db/pool.js';
-import { backfillChain, MIN_ISOLATION, nextWindow, runBackfill } from '../../src/ingest/orchestrator.js';
+import { withTransaction, type DbPool } from '../../src/db/pool.js';
+import { walkChain, MIN_ISOLATION, nextWindow, type WalkOptions } from '../../src/ingest/orchestrator.js';
 import { RpcClient } from '../../src/rpc/client.js';
 import { setupDb, truncateAll, TEST_DATABASE_URL } from '../db/helpers.js';
 
@@ -101,13 +101,18 @@ function recvTx(hash: string, height: number, sequence: string) {
   };
 }
 
+/** The walk under test writes nothing; these suites are about cursor
+ *  movement, window sizing, bisection, and gap recording. What a window does
+ *  with its transactions is covered by the capture and derive suites. */
+const WALK: WalkOptions = { phase: 'capture', processWindow: async () => undefined };
+
 beforeEach(() => truncateAll(pool));
 afterAll(() => pool.end());
 
-describe('backfillChain', () => {
+describe('walkChain', () => {
   it('walks from floor to head and reports completion', async () => {
     const client = stubClient('columbus-5', { earliest: 100, latest: 3000 });
-    const outcome = await backfillChain(chain('columbus-5'), client, { chains: [], config, pool });
+    const outcome = await walkChain(chain('columbus-5'), client, { chains: [], config, pool }, WALK);
 
     expect(outcome).toMatchObject({ status: 'complete', chainId: 'columbus-5' });
     expect(outcome.lastHeight).toBe(3000);
@@ -120,36 +125,22 @@ describe('backfillChain', () => {
         windows.push(Number(/>= (\d+)/.exec(url.searchParams.get('query') ?? '')?.[1]));
       }
     });
-    await backfillChain(chain('columbus-5', 100), client, { chains: [], config, pool });
+    await walkChain(chain('columbus-5', 100), client, { chains: [], config, pool }, WALK);
 
     // Heights the node no longer holds are never enumerated.
     expect(Math.min(...windows)).toBe(5000);
-    expect(await readCursor(pool, 'columbus-5', 'backfill')).toBe(5500);
+    expect(await readCursor(pool, 'columbus-5', 'capture')).toBe(5500);
   });
 
   it('commits the cursor across windows containing no IBC activity', async () => {
     // Quiet stretches are progress; not committing them makes a crash redo
     // everything back to the last productive window.
     const client = stubClient('columbus-5', { earliest: 100, latest: 4100 });
-    await backfillChain(chain('columbus-5'), client, { chains: [], config, pool });
+    await walkChain(chain('columbus-5'), client, { chains: [], config, pool }, WALK);
 
-    expect(await readCursor(pool, 'columbus-5', 'backfill')).toBe(4100);
+    expect(await readCursor(pool, 'columbus-5', 'capture')).toBe(4100);
     const { rows } = await pool.query<{ n: string }>('SELECT COUNT(*) AS n FROM relay_legs');
     expect(rows[0]?.n).toBe('0');
-  });
-
-  it('persists legs found in a window and advances the cursor', async () => {
-    const client = stubClient('columbus-5', {
-      earliest: 100,
-      latest: 1100,
-      txsAt: { 150: [recvTx('AAA', 150, '1')], 900: [recvTx('BBB', 900, '2')] },
-    });
-
-    await backfillChain(chain('columbus-5'), client, { chains: [], config, pool });
-
-    const { rows } = await pool.query<{ n: string }>('SELECT COUNT(*) AS n FROM relay_legs');
-    expect(rows[0]?.n).toBe('2');
-    expect(await readCursor(pool, 'columbus-5', 'backfill')).toBe(1100);
   });
 
   it('resumes from the committed cursor rather than restarting', async () => {
@@ -157,8 +148,8 @@ describe('backfillChain', () => {
 
     // First run stops early via the configured stop height.
     const partial = loadConfig({ DATABASE_URL: TEST_DATABASE_URL, BACKFILL_WINDOW: '1000', BACKFILL_STOP_HEIGHT: '1100' });
-    await backfillChain(chain('columbus-5'), stubClient('columbus-5', state), { chains: [], config: partial, pool });
-    expect(await readCursor(pool, 'columbus-5', 'backfill')).toBe(1100);
+    await walkChain(chain('columbus-5'), stubClient('columbus-5', state), { chains: [], config: partial, pool }, WALK);
+    expect(await readCursor(pool, 'columbus-5', 'capture')).toBe(1100);
 
     const froms: number[] = [];
     const client = stubClient('columbus-5', state, (url) => {
@@ -167,12 +158,12 @@ describe('backfillChain', () => {
       }
     });
 
-    await backfillChain(chain('columbus-5'), client, { chains: [], config, pool });
+    await walkChain(chain('columbus-5'), client, { chains: [], config, pool }, WALK);
 
     // Nothing below the committed cursor is re-enumerated.
     expect(froms.length).toBeGreaterThan(0);
     expect(Math.min(...froms)).toBeGreaterThanOrEqual(1100);
-    expect(await readCursor(pool, 'columbus-5', 'backfill')).toBe(2100);
+    expect(await readCursor(pool, 'columbus-5', 'capture')).toBe(2100);
   });
 
   it('leaves the cursor untouched when a window write fails', async () => {
@@ -187,31 +178,19 @@ describe('backfillChain', () => {
       connect: () => Promise.reject(new Error('db down')),
     } as unknown as DbPool;
 
+    // A processor that writes, so the broken pool is actually reached.
+    const writing: WalkOptions = {
+      phase: 'capture',
+      processWindow: (_chain, deps) => withTransaction(deps.pool, async () => undefined),
+    };
+
     await expect(
-      backfillChain(chain('columbus-5'), client, { chains: [], config, pool: broken }),
+      walkChain(chain('columbus-5'), client, { chains: [], config, pool: broken }, writing),
     ).rejects.toThrow('db down');
 
     // The coverage bounds are recorded up front, which seeds the cursor at the
     // floor. What must not happen is advancing past a window that failed.
-    expect(await readCursor(pool, 'columbus-5', 'backfill')).toBe(100);
-  });
-
-  it('re-running a completed range writes no duplicate rows', async () => {
-    const state = {
-      earliest: 100,
-      latest: 1100,
-      txsAt: { 150: [recvTx('AAA', 150, '1')] },
-    };
-    await backfillChain(chain('columbus-5'), stubClient('columbus-5', state), { chains: [], config, pool });
-
-    // Reset only the cursor, so the same range is walked a second time.
-    await pool.query('DELETE FROM chain_cursors');
-    await backfillChain(chain('columbus-5'), stubClient('columbus-5', state), { chains: [], config, pool });
-
-    const legs = await pool.query<{ n: string }>('SELECT COUNT(*) AS n FROM relay_legs');
-    const counts = await pool.query<{ leg_count: string }>('SELECT leg_count FROM daily_leg_counts');
-    expect(legs.rows[0]?.n).toBe('1');
-    expect(counts.rows[0]?.leg_count).toBe('1');
+    expect(await readCursor(pool, 'columbus-5', 'capture')).toBe(100);
   });
 
   it('stops promptly when the shutdown signal fires', async () => {
@@ -219,9 +198,12 @@ describe('backfillChain', () => {
     controller.abort();
     const client = stubClient('columbus-5', { earliest: 100, latest: 999_999 });
 
-    const outcome = await backfillChain(chain('columbus-5'), client, {
-      chains: [], config, pool, signal: controller.signal,
-    });
+    const outcome = await walkChain(
+      chain('columbus-5'),
+      client,
+      { chains: [], config, pool, signal: controller.signal },
+      WALK,
+    );
     expect(outcome.status).toBe('stopped');
   });
 });
@@ -281,7 +263,7 @@ describe('unreadable ranges', () => {
 
   it('isolates an unreadable sub-range instead of failing the whole chain', async () => {
     const client = brokenRangeClient('columbus-5', { earliest: 1000, latest: 2000 }, 1500, 1510);
-    const outcome = await backfillChain(chain('columbus-5', 1000), client, { chains: [], config, pool });
+    const outcome = await walkChain(chain('columbus-5', 1000), client, { chains: [], config, pool }, WALK);
 
     expect(outcome.status).toBe('complete');
     const recorded = await gaps('columbus-5');
@@ -295,14 +277,14 @@ describe('unreadable ranges', () => {
 
   it('advances the cursor past an unreadable range rather than stalling on it', async () => {
     const client = brokenRangeClient('osmosis-1', { earliest: 1000, latest: 2000 }, 1500, 1510);
-    await backfillChain(chain('osmosis-1', 1000), client, { chains: [], config, pool });
+    await walkChain(chain('osmosis-1', 1000), client, { chains: [], config, pool }, WALK);
 
-    expect(await readCursor(pool, 'osmosis-1', 'backfill')).toBe(2000);
+    expect(await readCursor(pool, 'osmosis-1', 'capture')).toBe(2000);
   });
 
   it('records no gap when every range reads cleanly', async () => {
     const client = stubClient('noble-1', { earliest: 1000, latest: 1200 });
-    await backfillChain(chain('noble-1', 1000), client, { chains: [], config, pool });
+    await walkChain(chain('noble-1', 1000), client, { chains: [], config, pool }, WALK);
 
     expect(await gaps('noble-1')).toEqual([]);
   });
@@ -321,7 +303,8 @@ describe('the walk owns the fetch', () => {
       txsAt: { 150: [recvTx('AAA', 150, '1')], 900: [recvTx('BBB', 900, '2')] },
     });
 
-    await backfillChain(chain('columbus-5'), client, { chains: [], config, pool }, {
+    await walkChain(chain('columbus-5'), client, { chains: [], config, pool }, {
+      ...WALK,
       processWindow: async (_chain, _deps, _bounds, fetched) => {
         seen.push(fetched.txs.map((tx) => tx.hash));
       },
@@ -340,7 +323,8 @@ describe('the walk owns the fetch', () => {
     });
 
     let times: Map<number, Date> | undefined;
-    await backfillChain(chain('columbus-5'), client, { chains: [], config, pool }, {
+    await walkChain(chain('columbus-5'), client, { chains: [], config, pool }, {
+      ...WALK,
       processWindow: async (_chain, _deps, _bounds, fetched) => {
         times = fetched.times;
       },
@@ -354,12 +338,13 @@ describe('the walk owns the fetch', () => {
 
     // A processor that writes nothing must still let the walk widen across
     // quiet regions rather than crawling.
-    const outcome = await backfillChain(chain('columbus-5'), client, { chains: [], config, pool }, {
+    const outcome = await walkChain(chain('columbus-5'), client, { chains: [], config, pool }, {
+      ...WALK,
       processWindow: async () => undefined,
     });
 
     expect(outcome.status).toBe('complete');
-    expect(await readCursor(pool, 'columbus-5', 'backfill')).toBe(4100);
+    expect(await readCursor(pool, 'columbus-5', 'capture')).toBe(4100);
   });
 
   it('bisects on a fetch failure and lets a processor failure propagate', async () => {
@@ -370,48 +355,13 @@ describe('the walk owns the fetch', () => {
     });
 
     await expect(
-      backfillChain(chain('columbus-5'), client, { chains: [], config, pool }, {
+      walkChain(chain('columbus-5'), client, { chains: [], config, pool }, {
+        ...WALK,
         processWindow: async () => {
           throw new Error('database is down');
         },
       }),
     ).rejects.toThrow('database is down');
-  });
-});
-
-describe('runBackfill', () => {
-  it('keeps healthy chains progressing when one node is down', async () => {
-    const chains = [chain('columbus-5'), chain('osmosis-1')];
-    const outcomes = await runBackfill({
-      chains,
-      config,
-      pool,
-      makeClient: (c) =>
-        c.id === 'osmosis-1'
-          ? stubClient('osmosis-1', { earliest: 100, latest: 1100, failStatus: true })
-          : stubClient('columbus-5', { earliest: 100, latest: 1100 }),
-    });
-
-    const byChain = Object.fromEntries(outcomes.map((o) => [o.chainId, o]));
-    expect(byChain['columbus-5']?.status).toBe('complete');
-    expect(byChain['osmosis-1']?.status).toBe('failed');
-  });
-
-  it('runs Terra Classic first', async () => {
-    const started: string[] = [];
-    await runBackfill({
-      chains: [
-        { ...chain('osmosis-1'), backfillPriority: 1 },
-        { ...chain('columbus-5'), backfillPriority: 0 },
-      ],
-      config,
-      pool,
-      makeClient: (c) => {
-        started.push(c.id);
-        return stubClient(c.id, { earliest: 100, latest: 200 });
-      },
-    });
-    expect(started[0]).toBe('columbus-5');
   });
 });
 

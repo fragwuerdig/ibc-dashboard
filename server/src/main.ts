@@ -2,8 +2,9 @@ import { startApi } from './api/server.js';
 import { loadChains } from './config/chains.js';
 import { loadConfig } from './config/env.js';
 import { createPool } from './db/pool.js';
-import { runFeeBackfill } from './ingest/fees.js';
-import { runIngestion } from './ingest/pipeline.js';
+import { CAPTURE_JOB } from './ingest/capture.js';
+import { runDerive } from './ingest/derive.js';
+import { runJob } from './ingest/pipeline.js';
 import { logger } from './log.js';
 import { startPricePoller } from './prices/poller.js';
 
@@ -42,16 +43,11 @@ async function main(): Promise<void> {
     if (config.role === 'ingest' || config.role === 'both') {
       const deps = { chains, config, pool, signal: shutdown.signal };
 
-      // Each chain backfills and then tails on its own schedule, supervised
-      // independently. Sequencing this globally meant one stuck chain kept
-      // every other chain from ever following head.
-      //
-      // Fee recovery runs alongside rather than before: it walks history the
-      // leg phase has already covered, so it must never delay following head.
-      await Promise.all([
-        runIngestion(deps),
-        config.feeBackfill ? runFeeBackfill(deps) : Promise.resolve([]),
-      ]);
+      // Capture walks each chain and archives what it fetches; derivation
+      // rebuilds Postgres from that archive. They run together and advance
+      // independently, so a slow rebuild never holds up capture -- which is
+      // the half with a deadline, since the nodes prune continuously.
+      await Promise.all([runJob(CAPTURE_JOB, deps), runDerive(deps)]);
     } else {
       await new Promise<void>((resolve) => {
         if (shutdown.signal.aborted) resolve();

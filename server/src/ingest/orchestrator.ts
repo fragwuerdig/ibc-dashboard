@@ -56,31 +56,6 @@ export type ChainOutcome =
   | { chainId: string; status: 'stopped'; lastHeight: number }
   | { chainId: string; status: 'failed'; lastHeight: number; error: string };
 
-/**
- * Backfills every chain concurrently.
- *
- * Chains are independent by design: a node that is down or slow stalls only
- * its own task, and the others keep committing. Failures are captured per
- * chain rather than thrown, so one bad node cannot abort the run.
- */
-export async function runBackfill(deps: BackfillDeps): Promise<ChainOutcome[]> {
-  const ordered = [...deps.chains].sort((a, b) => a.backfillPriority - b.backfillPriority);
-
-  return Promise.all(
-    ordered.map(async (chain): Promise<ChainOutcome> => {
-      const client = (deps.makeClient ?? defaultClient(deps.config))(chain);
-      try {
-        return await backfillChain(chain, client, deps);
-      } catch (error) {
-        const lastHeight = (await readCursor(deps.pool, chain.id, 'backfill')) ?? chain.floorHeight;
-        const message = error instanceof Error ? error.message : String(error);
-        logger.error('chain backfill failed', { chain: chain.id, error: message });
-        return { chainId: chain.id, status: 'failed', lastHeight, error: message };
-      }
-    }),
-  );
-}
-
 function defaultClient(config: AppConfig) {
   return (chain: ChainConfig): RpcClient =>
     new RpcClient({
@@ -113,26 +88,17 @@ export type WindowProcessor = (
 ) => Promise<void>;
 
 export interface WalkOptions {
+  /** Cursor phase this walk commits under, and what a window does with its
+   *  transactions. Both are required: a walk with a default processor is a
+   *  walk that can archive nothing without anyone noticing. */
+  phase: CursorPhase;
+  processWindow: WindowProcessor;
   /** Status probes used to determine servable coverage. Backfill samples
    *  several to detect a load-balanced endpoint; tailing repeats often enough
    *  that one is enough. */
   coverageSamples?: number;
   /** Suppresses the start/complete pair, which is noise when polling. */
   quiet?: boolean;
-  /** Cursor phase this walk commits under. Phases advance independently, so a
-   *  second pass over the same history neither reads nor moves the first's. */
-  phase?: CursorPhase;
-  /** Defaults to the leg-and-send processor. */
-  processWindow?: WindowProcessor;
-}
-
-export async function backfillChain(
-  chain: ChainConfig,
-  client: RpcClient,
-  deps: BackfillDeps,
-  options: WalkOptions = {},
-): Promise<ChainOutcome> {
-  return walkChain(chain, client, deps, options);
 }
 
 /**
@@ -148,10 +114,9 @@ export async function walkChain(
   chain: ChainConfig,
   client: RpcClient,
   deps: BackfillDeps,
-  options: WalkOptions = {},
+  options: WalkOptions,
 ): Promise<ChainOutcome> {
-  const phase = options.phase ?? 'backfill';
-  const processWindow = options.processWindow ?? processLegWindow;
+  const { phase, processWindow } = options;
   const coverage = await probeCoverage(client, options.coverageSamples ?? 5);
 
   if (coverage.loadBalanced) {
@@ -205,22 +170,12 @@ export async function walkChain(
     // been recorded in ingest_gaps, so progress does not depend on every
     // range being ingestable.
     await writeCursor(deps.pool, chain.id, phase, bounds.maxHeight);
-    if (phase === 'capture' || phase === 'backfill') {
+    if (phase === 'capture') {
       await recordProgressSample(deps.pool, chain.id, 'capture', bounds.maxHeight, head);
     }
 
     cursor = bounds.maxHeight;
     window = nextWindow(window, found);
-
-    // Topology is derived from legs and sends, which only the leg processor
-    // writes. Refreshing it on a phase that writes neither would pay the scan
-    // for nothing.
-    if (phase === 'backfill' && (windowsDone += 1) % PEERS_REFRESH_WINDOWS === 0) {
-      await withTransaction(deps.pool, async (dbClient) => {
-        await rebuildChannelPeers(dbClient);
-        await deriveUnresolvedTransfers(dbClient);
-      });
-    }
 
     logger.info('window committed', {
       chain: chain.id,
@@ -345,57 +300,6 @@ async function fetchWindow(
   return { txs, times };
 }
 
-/**
- * Decodes and commits one fetched window into legs, sends, and fees.
- *
- * Everything lands in a single transaction with the cursor advance, so a
- * failure anywhere leaves the window undone rather than half-written.
- */
-export const processLegWindow: WindowProcessor = async function processLegWindow(
-  chain: ChainConfig,
-  deps: BackfillDeps,
-  bounds: HeightWindow,
-  fetched: FetchedWindow,
-): Promise<void> {
-  const decoded = fetched.txs.map((tx) => decodeTx(chain.id, tx));
-  const rawLegs = decoded.flatMap((d) => d.legs);
-  const rawSends = decoded.flatMap((d) => d.sends);
-  const rawFees = decoded.flatMap((d) => (d.fee ? [d.fee] : []));
-
-  const { times } = fetched;
-  const legs = attachTimes(rawLegs, times);
-  const sends = attachTimes(rawSends, times);
-  const fees = attachTimes(rawFees, times);
-
-  const dropped = rawLegs.length + rawSends.length - (legs.length + sends.length);
-  if (dropped > 0) {
-    logger.warn('rows dropped for missing block time', { chain: chain.id, dropped, ...bounds });
-  }
-
-  // The cursor advances even for a window with no IBC activity. Long quiet
-  // stretches are common, and skipping the commit for them would make a crash
-  // resume from the last *productive* window instead of the last examined one
-  // -- potentially millions of heights of rework.
-  await withTransaction(deps.pool, async (dbClient) => {
-    if (sends.length > 0) await insertSends(dbClient, sends);
-    if (legs.length > 0) {
-      const inserted = await insertLegs(dbClient, legs);
-      await bumpRollups(dbClient, inserted);
-    }
-    if (fees.length > 0) {
-      // Only newly inserted rows bump the rollup, so replaying a window does
-      // not inflate reported spend.
-      await bumpFeeRollups(dbClient, await insertFees(dbClient, fees));
-    }
-    if (legs.length > 0 || sends.length > 0) {
-      const keys: PacketKey[] = [...legs, ...sends];
-      await deriveTransfersForKeys(dbClient, keys);
-    }
-    // Committed with the rows so the cursor can never be ahead of the data it
-    // claims to cover. Hardcoded because this processor is the backfill phase.
-    await writeCursor(dbClient, chain.id, 'backfill', bounds.maxHeight);
-  });
-};
 
 /**
  * Sizes the next window from the last one's yield.

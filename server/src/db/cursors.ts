@@ -8,10 +8,11 @@ import type { DbClient, DbPool } from './pool.js';
  * which is why a chain can be fully captured while its cache is still
  * building -- and why the status page reports them as two components.
  *
- * `fees` walks the same history as `backfill` but writes only transaction
- * fees. Both it and `backfill` are superseded by the pair above.
+ * Rows written by the retired `backfill` and `fees` phases may still exist in
+ * the table. Nothing reads them: the archive is the source of truth, and
+ * derivation rebuilds over whatever those phases left behind.
  */
-export type CursorPhase = 'backfill' | 'tail' | 'fees' | 'capture' | 'derive';
+export type CursorPhase = 'capture' | 'derive';
 
 /**
  * Ingestion progress. Written inside the same transaction as a window's rows,

@@ -1,7 +1,7 @@
 import type { ChainConfig } from '../config/chains.js';
 import { logger } from '../log.js';
 import { RpcClient } from '../rpc/client.js';
-import { walkChain, processLegWindow, type BackfillDeps, type WindowProcessor } from './orchestrator.js';
+import { walkChain, type BackfillDeps, type WindowProcessor } from './orchestrator.js';
 import { readCursor, type CursorPhase } from '../db/cursors.js';
 
 /**
@@ -57,16 +57,6 @@ export interface IngestJob {
   processWindow: WindowProcessor;
   /** Runs once before any chain starts. Fails the job rather than a window. */
   preflight?: (deps: PipelineDeps) => Promise<void>;
-}
-
-export const LEG_JOB: IngestJob = {
-  name: 'ingestion',
-  phase: 'backfill',
-  processWindow: processLegWindow,
-};
-
-export async function runIngestion(deps: PipelineDeps): Promise<void> {
-  await runJob(LEG_JOB, deps);
 }
 
 export async function runJob(job: IngestJob, deps: PipelineDeps): Promise<void> {
