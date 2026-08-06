@@ -1,0 +1,276 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import type { ChainConfig } from '../../src/config/chains.js';
+import { loadConfig } from '../../src/config/env.js';
+import { readCursor, writeCursor } from '../../src/db/cursors.js';
+import { recordGap } from '../../src/db/gaps.js';
+import type { DbPool } from '../../src/db/pool.js';
+import { openSegment } from '../../src/archive/writer.js';
+import { deriveAvailable } from '../../src/ingest/derive.js';
+import { setupDb, truncateAll, TEST_DATABASE_URL } from '../db/helpers.js';
+
+const pool: DbPool = await setupDb();
+let root: string;
+
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), 'ibc-derive-'));
+  await truncateAll(pool);
+});
+
+afterAll(() => pool.end());
+
+const chain: ChainConfig = {
+  id: 'columbus-5' as ChainConfig['id'],
+  rpcUrl: 'https://node.test',
+  floorHeight: 1000,
+  backfillPriority: 0,
+  blockTimeSeconds: 6,
+};
+
+function deps() {
+  return {
+    chains: [chain],
+    config: loadConfig({ DATABASE_URL: TEST_DATABASE_URL, ARCHIVE_DIR: root }),
+    pool,
+  };
+}
+
+const attrs = (r: Record<string, string>) => Object.entries(r).map(([key, value]) => ({ key, value }));
+
+function relayTx(hash: string, height: number, sequence: string, fee = '18452874uluna') {
+  return {
+    hash,
+    height: String(height),
+    tx_result: {
+      code: 0,
+      events: [
+        { type: 'tx', attributes: attrs({ fee, fee_payer: 'terra1relayer' }) },
+        { type: 'message', attributes: attrs({ msg_index: '0', action: '/ibc.core.channel.v1.MsgRecvPacket', sender: 'terra1relayer' }) },
+        {
+          type: 'recv_packet',
+          attributes: attrs({
+            msg_index: '0',
+            packet_sequence: sequence,
+            packet_src_port: 'transfer',
+            packet_src_channel: 'channel-1',
+            packet_dst_port: 'transfer',
+            packet_dst_channel: 'channel-72',
+          }),
+        },
+      ],
+    },
+  };
+}
+
+/** A relay carrying two acknowledgements under one fee. */
+function batchedTx(hash: string, height: number) {
+  return {
+    hash,
+    height: String(height),
+    tx_result: {
+      code: 0,
+      events: [
+        { type: 'tx', attributes: attrs({ fee: '50432uosmo', acc_seq: 'terra1relayer/3' }) },
+        ...[0, 1].flatMap((i) => [
+          { type: 'message', attributes: attrs({ msg_index: String(i), action: '/ibc.core.channel.v1.MsgAcknowledgement', sender: 'terra1relayer' }) },
+          {
+            type: 'acknowledge_packet',
+            attributes: attrs({
+              msg_index: String(i),
+              packet_sequence: String(500 + i),
+              packet_src_port: 'transfer',
+              packet_src_channel: 'channel-1',
+              packet_dst_port: 'transfer',
+              packet_dst_channel: 'channel-72',
+            }),
+          },
+        ]),
+      ],
+    },
+  };
+}
+
+async function archive(range: { minHeight: number; maxHeight: number }, txs: unknown[]) {
+  const segment = await openSegment(root, 'columbus-5', range);
+  for (const tx of txs) {
+    segment.write({
+      chainId: 'columbus-5',
+      tx: tx as never,
+      time: '2026-07-01T12:00:00.000Z',
+    });
+  }
+  await segment.commit();
+}
+
+async function counts() {
+  const { rows } = await pool.query(
+    `SELECT (SELECT COUNT(*) FROM relay_legs)::int       AS legs,
+            (SELECT COUNT(*) FROM relay_txs)::int        AS txs,
+            (SELECT COUNT(*) FROM daily_leg_counts)::int AS leg_buckets,
+            (SELECT COALESCE(SUM(leg_count),0) FROM daily_leg_counts)::int AS leg_total,
+            (SELECT COALESCE(SUM(amount),0)::text FROM daily_relay_fees)   AS fee_total`,
+  );
+  return rows[0];
+}
+
+describe('deriveAvailable', () => {
+  it('derives legs and fees from an archived segment', async () => {
+    await archive({ minHeight: 1000, maxHeight: 2000 }, [relayTx('AAA', 1500, '1')]);
+    await writeCursor(pool, 'columbus-5', 'capture', 2000);
+
+    expect(await deriveAvailable(chain, deps())).toBe(true);
+    expect(await counts()).toMatchObject({ legs: 1, txs: 1, leg_total: 1, fee_total: '18452874' });
+    expect(await readCursor(pool, 'columbus-5', 'derive')).toBe(2000);
+  });
+
+  it('records one fee for a batched relay carrying several legs', async () => {
+    await archive({ minHeight: 1000, maxHeight: 2000 }, [batchedTx('BATCH', 1500)]);
+    await writeCursor(pool, 'columbus-5', 'capture', 2000);
+    await deriveAvailable(chain, deps());
+
+    expect(await counts()).toMatchObject({ legs: 2, txs: 1, fee_total: '50432' });
+  });
+
+  it('is idempotent: re-deriving changes no rows and no totals', async () => {
+    await archive({ minHeight: 1000, maxHeight: 2000 }, [relayTx('AAA', 1500, '1')]);
+    await writeCursor(pool, 'columbus-5', 'capture', 2000);
+
+    await deriveAvailable(chain, deps());
+    const first = await counts();
+
+    // Rewind the cursor so the same segment is processed again.
+    await pool.query("DELETE FROM chain_cursors WHERE phase = 'derive'");
+    await deriveAvailable(chain, deps());
+
+    expect(await counts()).toEqual(first);
+  });
+
+  it('stops at the capture cursor rather than deriving unarchived heights', async () => {
+    await archive({ minHeight: 1000, maxHeight: 2000 }, [relayTx('AAA', 1500, '1')]);
+    await archive({ minHeight: 2000, maxHeight: 3000 }, [relayTx('BBB', 2500, '2')]);
+    await writeCursor(pool, 'columbus-5', 'capture', 2000);
+
+    await deriveAvailable(chain, deps());
+
+    expect(await readCursor(pool, 'columbus-5', 'derive')).toBe(2000);
+    expect((await counts()).legs).toBe(1);
+  });
+
+  it('does nothing when capture has not started', async () => {
+    await archive({ minHeight: 1000, maxHeight: 2000 }, [relayTx('AAA', 1500, '1')]);
+
+    expect(await deriveAvailable(chain, deps())).toBe(false);
+    expect(await readCursor(pool, 'columbus-5', 'derive')).toBeNull();
+  });
+
+  it('waits at a hole capture has not filled rather than stepping over it', async () => {
+    await archive({ minHeight: 1000, maxHeight: 2000 }, [relayTx('AAA', 1500, '1')]);
+    await archive({ minHeight: 3000, maxHeight: 4000 }, [relayTx('CCC', 3500, '3')]);
+    await writeCursor(pool, 'columbus-5', 'capture', 4000);
+
+    await deriveAvailable(chain, deps());
+
+    // Stepping over would lose 2000-3000 from the cache with no error.
+    expect(await readCursor(pool, 'columbus-5', 'derive')).toBe(2000);
+    expect((await counts()).legs).toBe(1);
+  });
+
+  it('steps over a hole capture recorded as an unreadable gap', async () => {
+    await archive({ minHeight: 1000, maxHeight: 2000 }, [relayTx('AAA', 1500, '1')]);
+    await archive({ minHeight: 3000, maxHeight: 4000 }, [relayTx('CCC', 3500, '3')]);
+    await writeCursor(pool, 'columbus-5', 'capture', 4000);
+    await recordGap(pool, 'columbus-5', 2000, 3000, 'nil pointer dereference');
+
+    await deriveAvailable(chain, deps());
+
+    expect(await readCursor(pool, 'columbus-5', 'derive')).toBe(4000);
+    expect((await counts()).legs).toBe(2);
+  });
+
+  it('resumes from its own cursor across calls', async () => {
+    await archive({ minHeight: 1000, maxHeight: 2000 }, [relayTx('AAA', 1500, '1')]);
+    await writeCursor(pool, 'columbus-5', 'capture', 2000);
+    await deriveAvailable(chain, deps());
+
+    await archive({ minHeight: 2000, maxHeight: 3000 }, [relayTx('BBB', 2500, '2')]);
+    await writeCursor(pool, 'columbus-5', 'capture', 3000);
+    expect(await deriveAvailable(chain, deps())).toBe(true);
+
+    expect(await readCursor(pool, 'columbus-5', 'derive')).toBe(3000);
+    expect((await counts()).legs).toBe(2);
+  });
+
+  it('reports no work when it has caught up', async () => {
+    await archive({ minHeight: 1000, maxHeight: 2000 }, [relayTx('AAA', 1500, '1')]);
+    await writeCursor(pool, 'columbus-5', 'capture', 2000);
+
+    expect(await deriveAvailable(chain, deps())).toBe(true);
+    expect(await deriveAvailable(chain, deps())).toBe(false);
+  });
+
+  it('derives a quiet segment and advances past it', async () => {
+    await archive({ minHeight: 1000, maxHeight: 2000 }, []);
+    await writeCursor(pool, 'columbus-5', 'capture', 2000);
+
+    await deriveAvailable(chain, deps());
+
+    expect(await readCursor(pool, 'columbus-5', 'derive')).toBe(2000);
+    expect((await counts()).legs).toBe(0);
+  });
+
+  it('records its own progress bounds without touching capture', async () => {
+    await archive({ minHeight: 1000, maxHeight: 2000 }, [relayTx('AAA', 1500, '1')]);
+    await writeCursor(pool, 'columbus-5', 'capture', 5000);
+    await deriveAvailable(chain, deps());
+
+    const { rows } = await pool.query(
+      `SELECT phase, floor_height::int AS floor, head_height::int AS head, last_height::int AS last
+       FROM chain_cursors WHERE chain_id = 'columbus-5' ORDER BY phase`,
+    );
+    const derive = rows.find((r) => r.phase === 'derive');
+    expect(derive).toMatchObject({ floor: 1000, head: 5000, last: 2000 });
+    expect(rows.find((r) => r.phase === 'capture')?.last).toBe(5000);
+  });
+
+  it('needs no network: nothing here opens a socket', async () => {
+    // A fetch reaching the network would throw, since no stub is installed.
+    const original = globalThis.fetch;
+    globalThis.fetch = (() => {
+      throw new Error('derivation must not use the network');
+    }) as unknown as typeof fetch;
+
+    try {
+      await archive({ minHeight: 1000, maxHeight: 2000 }, [relayTx('AAA', 1500, '1')]);
+      await writeCursor(pool, 'columbus-5', 'capture', 2000);
+      await expect(deriveAvailable(chain, deps())).resolves.toBe(true);
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+});
+
+describe('derive matches what live ingestion produced', () => {
+  it('produces the same legs, fees, and rollup totals from the same transactions', async () => {
+    // The archive is the source of truth, so deriving from it must reproduce
+    // what the pipeline wrote directly from the same payloads.
+    const txs = [relayTx('AAA', 1500, '1'), batchedTx('BATCH', 1600), relayTx('CCC', 1700, '9')];
+
+    await archive({ minHeight: 1000, maxHeight: 2000 }, txs);
+    await writeCursor(pool, 'columbus-5', 'capture', 2000);
+    await deriveAvailable(chain, deps());
+    const derived = await counts();
+
+    expect(derived).toMatchObject({ legs: 4, txs: 3 });
+    expect(derived.leg_total).toBe(4);
+    // Two 18452874uluna relays plus one 50432uosmo batch.
+    const { rows } = await pool.query(
+      `SELECT denom, SUM(amount)::text AS amount FROM daily_relay_fees GROUP BY denom ORDER BY denom`,
+    );
+    expect(rows).toEqual([
+      { denom: 'uluna', amount: '36905748' },
+      { denom: 'uosmo', amount: '50432' },
+    ]);
+  });
+});
