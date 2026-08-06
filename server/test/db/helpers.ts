@@ -3,6 +3,7 @@ import type { DecodedLeg, DecodedSend, LegType } from '../../src/decode/events.j
 import { migrate } from '../../src/db/migrate.js';
 import { createPool, type DbPool } from '../../src/db/pool.js';
 import type { PersistedLeg, PersistedSend } from '../../src/db/legs.js';
+import type { PersistedFee } from '../../src/db/fees.js';
 
 export const TEST_DATABASE_URL =
   process.env.TEST_DATABASE_URL ?? 'postgres://test:test@localhost:55432/ibctest';
@@ -17,8 +18,32 @@ export async function setupDb(): Promise<DbPool> {
 
 export async function truncateAll(pool: DbPool): Promise<void> {
   await pool.query(
-    'TRUNCATE relay_legs, packet_sends, transfers, daily_leg_counts, chain_cursors, channel_peers, ingest_gaps',
+    'TRUNCATE relay_legs, packet_sends, transfers, daily_leg_counts, chain_cursors, channel_peers, ingest_gaps, relay_txs, daily_relay_fees, denom_prices',
   );
+}
+
+export function makeFee(
+  chainId: string,
+  options: {
+    time?: Date;
+    payer?: string;
+    coins?: Array<{ denom: string; amount: string }>;
+    txHash?: string;
+    gasWanted?: number | null;
+    gasUsed?: number | null;
+  } = {},
+): PersistedFee {
+  return {
+    chainId,
+    txHash: options.txHash ?? `FEE${(counter += 1)}`,
+    height: 3000 + counter,
+    time: options.time ?? new Date('2026-07-01T02:00:00Z'),
+    payer: options.payer ?? 'terra1relayer',
+    coins: options.coins ?? [{ denom: 'uluna', amount: '18452874' }],
+    // `in` rather than `??` so an explicit null survives -- nodes do omit gas.
+    gasWanted: 'gasWanted' in options ? options.gasWanted! : 200000,
+    gasUsed: 'gasUsed' in options ? options.gasUsed! : 150000,
+  };
 }
 
 let counter = 0;

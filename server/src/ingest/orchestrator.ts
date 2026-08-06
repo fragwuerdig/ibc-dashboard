@@ -2,9 +2,10 @@ import type { ChainConfig } from '../config/chains.js';
 import type { AppConfig } from '../config/env.js';
 import { decodeTx, type PacketKey } from '../decode/events.js';
 import { readCursor, writeCursor, writeProgress } from '../db/cursors.js';
+import { insertFees } from '../db/fees.js';
 import { attachTimes, insertLegs, insertSends } from '../db/legs.js';
 import { withTransaction, type DbPool } from '../db/pool.js';
-import { bumpRollups } from '../db/rollups.js';
+import { bumpFeeRollups, bumpRollups } from '../db/rollups.js';
 import { deriveTransfersForKeys, refreshChannelPeers } from '../db/transfers.js';
 import { recordGap } from '../db/gaps.js';
 import { recordProgressSample } from '../db/progress.js';
@@ -254,12 +255,14 @@ async function processWindow(
   const decoded = [...byHash.values()].map((tx) => decodeTx(chain.id, tx));
   const rawLegs = decoded.flatMap((d) => d.legs);
   const rawSends = decoded.flatMap((d) => d.sends);
+  const rawFees = decoded.flatMap((d) => (d.fee ? [d.fee] : []));
 
-  const heights = [...rawLegs, ...rawSends].map((row) => row.height);
+  const heights = [...rawLegs, ...rawSends, ...rawFees].map((row) => row.height);
   const times = heights.length > 0 ? await fetchBlockTimes(client, heights) : new Map<number, Date>();
 
   const legs = attachTimes(rawLegs, times);
   const sends = attachTimes(rawSends, times);
+  const fees = attachTimes(rawFees, times);
 
   const dropped = rawLegs.length + rawSends.length - (legs.length + sends.length);
   if (dropped > 0) {
@@ -275,6 +278,11 @@ async function processWindow(
     if (legs.length > 0) {
       const inserted = await insertLegs(dbClient, legs);
       await bumpRollups(dbClient, inserted);
+    }
+    if (fees.length > 0) {
+      // Only newly inserted rows bump the rollup, so replaying a window does
+      // not inflate reported spend.
+      await bumpFeeRollups(dbClient, await insertFees(dbClient, fees));
     }
     if (legs.length > 0 || sends.length > 0) {
       await refreshChannelPeers(dbClient);
