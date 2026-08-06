@@ -1,9 +1,22 @@
 
+const PUBLIC_API = "https://ibc-api.luncgoblins.com"
+
 // Set VITE_API_URL at build time to point the dashboard elsewhere. An empty
 // value makes requests same-origin, which is how the Docker stack serves the
 // site and the API together behind one nginx. Unset keeps the public host, so
 // an external build is unaffected.
-export const API_URL = import.meta.env.VITE_API_URL ?? "https://ibc-api.luncgoblins.com"
+//
+// Same-origin has no meaning under `vite dev` -- nothing serves the API next to
+// the dev server, so the requests come back as index.html and every view fails
+// to parse. The .env that Compose reads carries the empty production value and
+// vite loads it in dev too, so dev falls back to the public host rather than to
+// itself. Point VITE_API_URL at a local API to override this.
+const configured = import.meta.env.VITE_API_URL
+
+export const API_URL =
+  configured === undefined || (configured === "" && import.meta.env.DEV)
+    ? PUBLIC_API
+    : configured
 
 export interface CoinConfig {
   symbol: string;
