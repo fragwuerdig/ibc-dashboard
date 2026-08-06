@@ -14,16 +14,30 @@ import type { DbClient } from './pool.js';
  * deriving `from_chain` from the leg alone is not possible.
  */
 
-/** Channel topology, learned from receive legs. */
-export async function refreshChannelPeers(client: DbClient): Promise<number> {
+/**
+ * Channel topology, learned by pairing receive legs with sends.
+ *
+ * Both sides are reduced to their distinct channel endpoints before they meet.
+ * Joining the raw tables instead is a cartesian product: the join key is the
+ * four channel columns with no `sequence` predicate, so a channel carrying N
+ * legs and M sends materialises N*M rows only to collapse them back to one.
+ * That grows with the square of what is indexed, which is why this used to get
+ * slower every day it ran. Deduplicated first, each side is a few dozen rows.
+ */
+export async function rebuildChannelPeers(client: DbClient): Promise<number> {
   const { rowCount } = await client.query(
     `INSERT INTO channel_peers (src_chain, src_port, src_channel, dst_port, dst_channel, dst_chain)
-     SELECT DISTINCT s.src_chain, l.src_port, l.src_channel, l.dst_port, l.dst_channel, l.chain_id
-     FROM relay_legs l
-     JOIN packet_sends s
+     SELECT s.src_chain, l.src_port, l.src_channel, l.dst_port, l.dst_channel, l.chain_id
+     FROM (
+       SELECT DISTINCT src_port, src_channel, dst_port, dst_channel, chain_id
+       FROM relay_legs WHERE leg_type = 'receive'
+     ) l
+     JOIN (
+       SELECT DISTINCT src_port, src_channel, dst_port, dst_channel, src_chain
+       FROM packet_sends
+     ) s
        ON s.src_port = l.src_port AND s.src_channel = l.src_channel
       AND s.dst_port = l.dst_port AND s.dst_channel = l.dst_channel
-     WHERE l.leg_type = 'receive'
      ON CONFLICT DO NOTHING`,
   );
   return rowCount ?? 0;
@@ -107,6 +121,33 @@ ON CONFLICT (src_chain, src_channel, sequence) DO UPDATE SET
  *  a window lands, and to rebuild from raw rows without re-crawling. */
 export async function deriveAllTransfers(client: DbClient): Promise<number> {
   const { rowCount } = await client.query(`${DERIVE} ${UPSERT}`);
+  return rowCount ?? 0;
+}
+
+/**
+ * Re-derives the transfers that were waiting on topology.
+ *
+ * A packet that never reaches its destination -- a timeout, or a send whose
+ * counterparty chain is not indexed -- has no receive leg to read `to_chain`
+ * off, so it can only be resolved from `channel_peers`. If the channel was not
+ * yet known when the send landed, that row keeps a null `to_chain` forever:
+ * nothing touches its key again, because no further legs are coming.
+ *
+ * So this runs after each topology refresh, and is bounded by it: the only
+ * rows it can change are the ones the refresh just taught us about.
+ */
+export async function deriveUnresolvedTransfers(client: DbClient): Promise<number> {
+  const { rowCount } = await client.query(
+    `${DERIVE.replace(
+      'FROM packet_sends s',
+      `FROM packet_sends s
+       JOIN transfers unresolved
+         ON unresolved.src_chain = s.src_chain
+        AND unresolved.src_channel = s.src_channel
+        AND unresolved.sequence = s.sequence
+        AND unresolved.to_chain IS NULL`,
+    )} ${UPSERT}`,
+  );
   return rowCount ?? 0;
 }
 

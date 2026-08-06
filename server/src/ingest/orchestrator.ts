@@ -5,7 +5,11 @@ import { readCursor, writeCursor, writeProgress } from '../db/cursors.js';
 import { attachTimes, insertLegs, insertSends } from '../db/legs.js';
 import { withTransaction, type DbPool } from '../db/pool.js';
 import { bumpRollups } from '../db/rollups.js';
-import { deriveTransfersForKeys, refreshChannelPeers } from '../db/transfers.js';
+import {
+  deriveTransfersForKeys,
+  deriveUnresolvedTransfers,
+  rebuildChannelPeers,
+} from '../db/transfers.js';
 import { recordGap } from '../db/gaps.js';
 import { recordProgressSample } from '../db/progress.js';
 import { logger } from '../log.js';
@@ -24,6 +28,18 @@ const WIDEN_BELOW = 200;
 const NARROW_ABOVE = 3_000;
 const MIN_WINDOW = 500;
 const MAX_WINDOW = 400_000;
+
+/**
+ * Windows between topology refreshes.
+ *
+ * Relearning the channel map costs a scan of both raw tables, so it does not
+ * belong on the per-window path -- that is what made backfill decay. Running
+ * it periodically is enough because `channel_peers` only ever supplies
+ * `to_chain` for a send whose receive leg is never indexed at all: any send
+ * that does get its leg is re-derived from the leg itself when it lands, and
+ * reads the destination chain straight off it.
+ */
+const PEERS_REFRESH_WINDOWS = 100;
 
 export interface BackfillDeps {
   chains: readonly ChainConfig[];
@@ -116,6 +132,7 @@ export async function backfillChain(
   await writeProgress(deps.pool, chain.id, 'backfill', floor, head);
 
   let window = deps.config.backfillWindow;
+  let windowsDone = 0;
 
   if (!options.quiet) {
     logger.info('backfill starting', {
@@ -144,6 +161,13 @@ export async function backfillChain(
 
     cursor = bounds.maxHeight;
     window = nextWindow(window, found);
+
+    if ((windowsDone += 1) % PEERS_REFRESH_WINDOWS === 0) {
+      await withTransaction(deps.pool, async (dbClient) => {
+        await rebuildChannelPeers(dbClient);
+        await deriveUnresolvedTransfers(dbClient);
+      });
+    }
 
     logger.info('window committed', {
       chain: chain.id,
@@ -277,7 +301,6 @@ async function processWindow(
       await bumpRollups(dbClient, inserted);
     }
     if (legs.length > 0 || sends.length > 0) {
-      await refreshChannelPeers(dbClient);
       const keys: PacketKey[] = [...legs, ...sends];
       await deriveTransfersForKeys(dbClient, keys);
     }

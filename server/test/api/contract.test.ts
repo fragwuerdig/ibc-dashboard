@@ -6,7 +6,7 @@ import { loadConfig } from '../../src/config/env.js';
 import { insertLegs, insertSends } from '../../src/db/legs.js';
 import { withTransaction, type DbPool } from '../../src/db/pool.js';
 import { bumpRollups } from '../../src/db/rollups.js';
-import { deriveTransfersForKeys, refreshChannelPeers } from '../../src/db/transfers.js';
+import { deriveTransfersForKeys } from '../../src/db/transfers.js';
 import { makeLeg, makeSend, setupDb, truncateAll, TEST_DATABASE_URL } from '../db/helpers.js';
 
 const pool: DbPool = await setupDb();
@@ -40,7 +40,6 @@ async function ingest(
   await withTransaction(pool, async (client) => {
     if (sends.length) await insertSends(client, sends);
     if (legs.length) bumpRollups(client, await insertLegs(client, legs));
-    await refreshChannelPeers(client);
     await deriveTransfersForKeys(client, [...sends, ...legs]);
   });
 }
