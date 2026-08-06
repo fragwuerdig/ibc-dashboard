@@ -1,7 +1,7 @@
 import type { ChainConfig } from '../config/chains.js';
 import type { AppConfig } from '../config/env.js';
 import { decodeTx, type PacketKey } from '../decode/events.js';
-import { readCursor, writeCursor, writeProgress } from '../db/cursors.js';
+import { readCursor, writeCursor, writeProgress, type CursorPhase } from '../db/cursors.js';
 import { insertFees } from '../db/fees.js';
 import { attachTimes, insertLegs, insertSends } from '../db/legs.js';
 import { withTransaction, type DbPool } from '../db/pool.js';
@@ -75,6 +75,20 @@ function defaultClient(config: AppConfig) {
     });
 }
 
+/**
+ * What a walk does with one height window.
+ *
+ * The walk itself -- coverage, cursor, sizing, bisection, gaps -- is identical
+ * for every phase; only this differs. Returns the number of transactions seen,
+ * which is what sizes the next window.
+ */
+export type WindowProcessor = (
+  chain: ChainConfig,
+  client: RpcClient,
+  deps: BackfillDeps,
+  bounds: HeightWindow,
+) => Promise<number>;
+
 export interface WalkOptions {
   /** Status probes used to determine servable coverage. Backfill samples
    *  several to detect a load-balanced endpoint; tailing repeats often enough
@@ -82,6 +96,11 @@ export interface WalkOptions {
   coverageSamples?: number;
   /** Suppresses the start/complete pair, which is noise when polling. */
   quiet?: boolean;
+  /** Cursor phase this walk commits under. Phases advance independently, so a
+   *  second pass over the same history neither reads nor moves the first's. */
+  phase?: CursorPhase;
+  /** Defaults to the leg-and-send processor. */
+  processWindow?: WindowProcessor;
 }
 
 export async function backfillChain(
@@ -90,6 +109,26 @@ export async function backfillChain(
   deps: BackfillDeps,
   options: WalkOptions = {},
 ): Promise<ChainOutcome> {
+  return walkChain(chain, client, deps, options);
+}
+
+/**
+ * Walks a chain's reachable history one window at a time.
+ *
+ * Everything here is phase-agnostic. `progress_samples` is the one exception:
+ * it carries no phase column and feeds the catch-up estimate on /status, so
+ * only the backfill phase records into it. A second phase sampling the same
+ * table would interleave two unrelated cursor positions and make the estimate
+ * meaningless.
+ */
+export async function walkChain(
+  chain: ChainConfig,
+  client: RpcClient,
+  deps: BackfillDeps,
+  options: WalkOptions = {},
+): Promise<ChainOutcome> {
+  const phase = options.phase ?? 'backfill';
+  const processWindow = options.processWindow ?? processLegWindow;
   const coverage = await probeCoverage(client, options.coverageSamples ?? 5);
 
   if (coverage.loadBalanced) {
@@ -110,17 +149,18 @@ export async function backfillChain(
     ? Math.min(head, deps.config.backfillStopHeight)
     : head;
 
-  let cursor = (await readCursor(deps.pool, chain.id, 'backfill')) ?? floor;
+  let cursor = (await readCursor(deps.pool, chain.id, phase)) ?? floor;
   if (cursor < floor) cursor = floor;
 
   // Persist the bounds so progress is computable from Postgres alone.
-  await writeProgress(deps.pool, chain.id, 'backfill', floor, head);
+  await writeProgress(deps.pool, chain.id, phase, floor, head);
 
   let window = deps.config.backfillWindow;
 
   if (!options.quiet) {
-    logger.info('backfill starting', {
+    logger.info('walk starting', {
       chain: chain.id,
+      phase,
       cursor,
       stopAt,
       floor,
@@ -130,24 +170,29 @@ export async function backfillChain(
 
   while (cursor < stopAt) {
     if (deps.signal?.aborted) {
-      logger.info('backfill stopped', { chain: chain.id, cursor });
+      logger.info('walk stopped', { chain: chain.id, phase, cursor });
       return { chainId: chain.id, status: 'stopped', lastHeight: cursor };
     }
 
     const bounds: HeightWindow = { minHeight: cursor, maxHeight: Math.min(cursor + window, stopAt) };
-    const found = await ingestRange(chain, client, deps, bounds);
+    const found = await ingestRange(chain, client, deps, bounds, processWindow);
 
     // Advanced unconditionally: any sub-range that could not be ingested has
     // been recorded in ingest_gaps, so progress does not depend on every
     // range being ingestable.
-    await writeCursor(deps.pool, chain.id, 'backfill', bounds.maxHeight);
-    await recordProgressSample(deps.pool, chain.id, bounds.maxHeight, head);
+    await writeCursor(deps.pool, chain.id, phase, bounds.maxHeight);
+    // progress_samples has no phase column and feeds the /status estimate, so
+    // only the backfill phase samples into it.
+    if (phase === 'backfill') {
+      await recordProgressSample(deps.pool, chain.id, bounds.maxHeight, head);
+    }
 
     cursor = bounds.maxHeight;
     window = nextWindow(window, found);
 
     logger.info('window committed', {
       chain: chain.id,
+      phase,
       from: bounds.minHeight,
       to: bounds.maxHeight,
       txs: found,
@@ -161,9 +206,9 @@ export async function backfillChain(
   // indistinguishable from a stalled one. The height is unchanged; only the
   // timestamp moves, so this records "last checked" rather than "last
   // advanced".
-  await writeCursor(deps.pool, chain.id, 'backfill', cursor);
+  await writeCursor(deps.pool, chain.id, phase, cursor);
 
-  if (!options.quiet) logger.info('backfill complete', { chain: chain.id, height: cursor });
+  if (!options.quiet) logger.info('walk complete', { chain: chain.id, phase, height: cursor });
   return { chainId: chain.id, status: 'complete', lastHeight: cursor };
 }
 
@@ -191,6 +236,7 @@ async function ingestRange(
   client: RpcClient,
   deps: BackfillDeps,
   bounds: HeightWindow,
+  processWindow: WindowProcessor,
 ): Promise<number> {
   try {
     return await processWindow(chain, client, deps, bounds);
@@ -219,8 +265,8 @@ async function ingestRange(
       reason,
     });
 
-    const lower = await ingestRange(chain, client, deps, { minHeight: bounds.minHeight, maxHeight: mid });
-    const upper = await ingestRange(chain, client, deps, { minHeight: mid, maxHeight: bounds.maxHeight });
+    const lower = await ingestRange(chain, client, deps, { minHeight: bounds.minHeight, maxHeight: mid }, processWindow);
+    const upper = await ingestRange(chain, client, deps, { minHeight: mid, maxHeight: bounds.maxHeight }, processWindow);
     return lower + upper;
   }
 }
@@ -236,7 +282,7 @@ function isSourceFailure(error: unknown): boolean {
  * Everything lands in a single transaction with the cursor advance, so a
  * failure anywhere leaves the window undone rather than half-written.
  */
-async function processWindow(
+export const processLegWindow: WindowProcessor = async function processLegWindow(
   chain: ChainConfig,
   client: RpcClient,
   deps: BackfillDeps,
@@ -289,11 +335,13 @@ async function processWindow(
       const keys: PacketKey[] = [...legs, ...sends];
       await deriveTransfersForKeys(dbClient, keys);
     }
+    // Committed with the rows so the cursor can never be ahead of the data it
+    // claims to cover. Hardcoded because this processor is the backfill phase.
     await writeCursor(dbClient, chain.id, 'backfill', bounds.maxHeight);
   });
 
   return byHash.size;
-}
+};
 
 /**
  * Sizes the next window from the last one's yield.

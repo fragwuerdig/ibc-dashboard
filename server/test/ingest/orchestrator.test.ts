@@ -276,7 +276,7 @@ describe('unreadable ranges', () => {
       'SELECT from_height, to_height FROM ingest_gaps WHERE chain_id = $1 ORDER BY from_height',
       [chainId],
     );
-    return rows.map((r) => [Number(r.from_height), Number(r.to_height)]);
+    return rows.map((r) => ({ from: Number(r.from_height), to: Number(r.to_height) }));
   }
 
   it('isolates an unreadable sub-range instead of failing the whole chain', async () => {
@@ -288,9 +288,9 @@ describe('unreadable ranges', () => {
     expect(recorded.length).toBeGreaterThan(0);
 
     // Only the broken part is given up on, not the whole 1000-height window.
-    const spanned = recorded.reduce((sum, [from, to]) => sum + (to - from), 0);
+    const spanned = recorded.reduce((sum, gap) => sum + (gap.to - gap.from), 0);
     expect(spanned).toBeLessThanOrEqual(MIN_ISOLATION * 2);
-    expect(recorded.every(([from, to]) => from <= 1510 && to >= 1500)).toBe(true);
+    expect(recorded.every((gap) => gap.from <= 1510 && gap.to >= 1500)).toBe(true);
   });
 
   it('advances the cursor past an unreadable range rather than stalling on it', async () => {

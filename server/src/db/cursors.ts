@@ -1,6 +1,13 @@
 import type { DbClient, DbPool } from './pool.js';
 
-export type CursorPhase = 'backfill' | 'tail';
+/**
+ * Ingestion phases, each with its own independent cursor.
+ *
+ * `fees` walks the same history as `backfill` but writes only transaction
+ * fees, so it can be started, paused, and resumed without disturbing leg
+ * ingestion or replaying correlation.
+ */
+export type CursorPhase = 'backfill' | 'tail' | 'fees';
 
 /**
  * Ingestion progress. Written inside the same transaction as a window's rows,
