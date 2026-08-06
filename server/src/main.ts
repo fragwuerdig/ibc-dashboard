@@ -39,6 +39,8 @@ async function main(): Promise<void> {
         signal: shutdown.signal,
       });
 
+  let jobs: Promise<unknown>[] = [];
+
   try {
     if (config.role === 'ingest' || config.role === 'both') {
       const deps = { chains, config, pool, signal: shutdown.signal };
@@ -47,7 +49,8 @@ async function main(): Promise<void> {
       // rebuilds Postgres from that archive. They run together and advance
       // independently, so a slow rebuild never holds up capture -- which is
       // the half with a deadline, since the nodes prune continuously.
-      await Promise.all([runJob(CAPTURE_JOB, deps), runDerive(deps)]);
+      jobs = [runJob(CAPTURE_JOB, deps), runDerive(deps)];
+      await Promise.all(jobs);
     } else {
       await new Promise<void>((resolve) => {
         if (shutdown.signal.aborted) resolve();
@@ -55,6 +58,13 @@ async function main(): Promise<void> {
       });
     }
   } finally {
+    // One job failing must stop the others before the pool closes. Otherwise
+    // their supervised loops keep retrying against a closed pool, burying the
+    // real error under a stream of "cannot use a pool after end" and leaving
+    // the process alive so nothing restarts it.
+    shutdown.abort();
+    await Promise.allSettled(jobs);
+
     stopPrices();
     server?.close();
     await pool.end();

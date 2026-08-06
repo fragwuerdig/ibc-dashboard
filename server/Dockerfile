@@ -23,5 +23,10 @@ RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 
 COPY --from=build /app/dist ./dist
 
+# The archive volume mounts here. Creating the directory in the image with node
+# ownership is what makes Docker hand a fresh named volume to the non-root user;
+# without it the volume arrives root-owned and capture refuses to start.
+RUN mkdir -p /archive && chown node:node /archive
+
 USER node
 CMD ["node", "dist/main.js"]
