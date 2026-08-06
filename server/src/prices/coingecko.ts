@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DENOM_PRICE_IDS, pricedIds } from '../config/denoms.js';
+import { DENOM_META, pricedIds } from '../config/denoms.js';
 
 /**
  * Current USD prices for the fee denominations.
@@ -27,9 +27,16 @@ export interface PriceFetchOptions {
   fetchImpl?: typeof fetch;
 }
 
-/** Denomination to USD value. Denominations the provider did not answer for
- *  are absent rather than zero -- a missing price is not a price of nothing. */
-export async function fetchPrices(options: PriceFetchOptions = {}): Promise<Map<string, number>> {
+export interface DenomPrice {
+  /** USD per whole token, as quoted. Scaling to base units happens at query
+   *  time, using the decimals stored alongside it. */
+  usd: number;
+  decimals: number;
+}
+
+/** Denomination to price. Denominations the provider did not answer for are
+ *  absent rather than zero -- a missing price is not a price of nothing. */
+export async function fetchPrices(options: PriceFetchOptions = {}): Promise<Map<string, DenomPrice>> {
   const baseUrl = options.baseUrl ?? DEFAULT_PRICE_URL;
   const doFetch = options.fetchImpl ?? fetch;
 
@@ -53,10 +60,12 @@ export async function fetchPrices(options: PriceFetchOptions = {}): Promise<Map<
     throw new PriceFetchError(`price response did not match the expected shape`);
   }
 
-  const byDenom = new Map<string, number>();
-  for (const [denom, id] of Object.entries(DENOM_PRICE_IDS)) {
-    const usd = parsed.data[id]?.usd;
-    if (usd !== undefined && Number.isFinite(usd)) byDenom.set(denom, usd);
+  const byDenom = new Map<string, DenomPrice>();
+  for (const [denom, meta] of Object.entries(DENOM_META)) {
+    const usd = parsed.data[meta.priceId]?.usd;
+    if (usd !== undefined && Number.isFinite(usd)) {
+      byDenom.set(denom, { usd, decimals: meta.decimals });
+    }
   }
   return byDenom;
 }

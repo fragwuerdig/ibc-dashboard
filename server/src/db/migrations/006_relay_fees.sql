@@ -71,8 +71,13 @@ CREATE INDEX daily_relay_fees_day_idx ON daily_relay_fees (day);
 -- with the date it was valued on. Without that, a reader cannot tell whether
 -- a total reflects today's prices or last month's.
 -- ---------------------------------------------------------------------------
+-- `decimals` is stored with the price because both are needed together and
+-- neither is useful alone: fees are recorded in base units while the price is
+-- quoted per whole token, so a conversion that skips the scaling overstates
+-- every total by 10^decimals.
 CREATE TABLE denom_prices (
     denom      TEXT        NOT NULL PRIMARY KEY,
     usd        NUMERIC     NOT NULL,
+    decimals   INTEGER     NOT NULL,
     fetched_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );

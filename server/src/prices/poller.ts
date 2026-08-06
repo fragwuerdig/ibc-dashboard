@@ -16,17 +16,17 @@ export async function refreshPrices(pool: DbPool, options: PriceFetchOptions = {
   if (prices.size === 0) return 0;
 
   const values: unknown[] = [];
-  const tuples = [...prices].map(([denom, usd], n) => {
-    const b = n * 2;
-    values.push(denom, usd);
-    return `($${b + 1},$${b + 2}::numeric)`;
+  const tuples = [...prices].map(([denom, price], n) => {
+    const b = n * 3;
+    values.push(denom, price.usd, price.decimals);
+    return `($${b + 1},$${b + 2}::numeric,$${b + 3})`;
   });
 
   await pool.query(
-    `INSERT INTO denom_prices (denom, usd)
+    `INSERT INTO denom_prices (denom, usd, decimals)
      VALUES ${tuples.join(',')}
      ON CONFLICT (denom) DO UPDATE
-       SET usd = EXCLUDED.usd, fetched_at = now()`,
+       SET usd = EXCLUDED.usd, decimals = EXCLUDED.decimals, fetched_at = now()`,
     values,
   );
   return prices.size;

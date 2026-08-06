@@ -53,6 +53,32 @@ export function formatNumber(num: number, p: number, keepDecimals = 2): string {
   return `${parseFloat(value.toFixed(keepDecimals))}${suffix}`;
 }
 
+/**
+ * Sums the priced rows of a fee-totals response.
+ *
+ * Unpriced denominations are counted separately rather than added as zero:
+ * treating an unknown price as no value would quietly understate spend.
+ */
+export function usdTotal(
+  totals: readonly { usd: string | null }[],
+): { usd: number; unpriced: number } {
+  let usd = 0;
+  let unpriced = 0;
+  for (const row of totals) {
+    if (row.usd === null) unpriced += 1;
+    else usd += Number(row.usd);
+  }
+  return { usd, unpriced };
+}
+
+/** Relaying a packet costs well under a cent, so a plain currency format would
+ *  render most real figures as $0.00. */
+export function formatUsd(value: number): string {
+  if (value === 0) return "$0.00";
+  if (value > 0 && value < 0.01) return "<$0.01";
+  return value.toLocaleString("en-US", { style: "currency", currency: "USD" });
+}
+
 export function dateRangeToTimestamps(range: { from: Date; to: Date }): { from?: number; to?: number } {
 
   const fromMidnight = new Date(range.from);

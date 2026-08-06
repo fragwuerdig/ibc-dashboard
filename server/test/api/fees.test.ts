@@ -24,7 +24,10 @@ async function seedFees(
 
 async function seedPrices(prices: Record<string, number>) {
   for (const [denom, usd] of Object.entries(prices)) {
-    await pool.query('INSERT INTO denom_prices (denom, usd) VALUES ($1, $2::numeric)', [denom, usd]);
+    await pool.query(
+      'INSERT INTO denom_prices (denom, usd, decimals) VALUES ($1, $2::numeric, 6)',
+      [denom, usd],
+    );
   }
 }
 
@@ -56,7 +59,9 @@ describe('getFeeTotals', () => {
     await seedPrices({ uosmo: 0.02 });
 
     const [row] = await getFeeTotals(pool, q(''));
-    expect(Number(row!.usd)).toBeCloseTo(20, 10);
+    // 1000 base units of a 6-decimal token is 0.001 OSMO, so $0.00002 -- not
+    // $20. Applying the per-token price to base units overstates by 10^6.
+    expect(Number(row!.usd)).toBeCloseTo(0.00002, 12);
     expect(row!.priced_at).not.toBeNull();
   });
 
@@ -154,6 +159,25 @@ describe('getFeeTotals', () => {
     expect((await getFeeTotals(pool, q('')))[0]!.amount).toBe('45463137186441683964');
   });
 
+  it('scales base units out before applying the per-token price', async () => {
+    // 12600 Terra Classic relays at the fixture's 18452874uluna each. At
+    // LUNC's real order of magnitude this is a few dollars; without the
+    // decimal scaling it reads as millions.
+    await seedFees([
+      {
+        day: '2026-07-01',
+        chain: 'columbus-5',
+        payer: 'terra1a',
+        denom: 'uluna',
+        amount: '232506212400',
+      },
+    ]);
+    await seedPrices({ uluna: 4.946e-5 });
+
+    const [row] = await getFeeTotals(pool, q(''));
+    expect(Number(row!.usd)).toBeCloseTo(11.5, 1);
+  });
+
   it('returns nothing for a relayer that has never paid a fee', async () => {
     await seedFees([
       { day: '2026-07-01', chain: 'columbus-5', payer: 'terra1a', denom: 'uluna', amount: '1' },
@@ -184,7 +208,7 @@ describe('getBinnedFees', () => {
 
     const rows = await getBinnedFees(pool, q(''));
     const bucket = rows.find((r) => r.day === today(-3));
-    expect(bucket?.usd).toBeCloseTo(20, 10);
+    expect(bucket?.usd).toBeCloseTo(0.00002, 12);
     expect(rows.filter((r) => r.usd > 0)).toHaveLength(1);
   });
 
@@ -196,7 +220,8 @@ describe('getBinnedFees', () => {
     await seedPrices({ uosmo: 0.02, uluna: 0.01 });
 
     const bucket = (await getBinnedFees(pool, q(''))).find((r) => r.day === today(-1));
-    expect(bucket?.usd).toBeCloseTo(40, 10);
+    // 0.001 OSMO at $0.02 plus 0.002 LUNC at $0.01.
+    expect(bucket?.usd).toBeCloseTo(0.00002 + 0.00002, 12);
   });
 
   it('filters to the selected relayer', async () => {
@@ -207,7 +232,7 @@ describe('getBinnedFees', () => {
     await seedPrices({ uosmo: 0.02 });
 
     const bucket = (await getBinnedFees(pool, q('relayers=osmo1mine'))).find((r) => r.day === today(-1));
-    expect(bucket?.usd).toBeCloseTo(20, 10);
+    expect(bucket?.usd).toBeCloseTo(0.00002, 12);
   });
 
   it('excludes spend older than the window', async () => {
@@ -227,7 +252,7 @@ describe('getBinnedFees', () => {
     await seedPrices({ uosmo: 0.02 });
 
     const bucket = (await getBinnedFees(pool, q(''))).find((r) => r.day === today(-1));
-    expect(bucket?.usd).toBeCloseTo(20, 10);
+    expect(bucket?.usd).toBeCloseTo(0.00002, 12);
   });
 
   it('returns usd as a number, matching the binned_txs contract shape', async () => {

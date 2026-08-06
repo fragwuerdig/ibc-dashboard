@@ -240,12 +240,16 @@ export async function getFeeTotals(pool: DbPool, query: URLSearchParams): Promis
             f.denom,
             SUM(f.amount)::text   AS amount,
             SUM(f.tx_count)::text AS tx_count,
-            CASE WHEN p.usd IS NULL THEN NULL ELSE (SUM(f.amount) * p.usd)::text END AS usd,
+            CASE
+              WHEN p.usd IS NULL THEN NULL
+              -- Fees are stored in base units; the price is per whole token.
+              ELSE (SUM(f.amount) / power(10, p.decimals) * p.usd)::text
+            END AS usd,
             p.fetched_at AS priced_at
      FROM daily_relay_fees f
      LEFT JOIN denom_prices p ON p.denom = f.denom
      ${where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''}
-     GROUP BY f.chain_id, f.denom, p.usd, p.fetched_at
+     GROUP BY f.chain_id, f.denom, p.usd, p.decimals, p.fetched_at
      ORDER BY f.chain_id, f.denom`,
     values,
   );
@@ -266,8 +270,8 @@ export interface BinnedFeeRow {
  * positions when building axis ticks, so a quiet day must be a zero bar rather
  * than a missing entry that shortens the axis.
  *
- * The USD conversion divides in base units, so it is exact for the display
- * precision involved and needs no per-denomination decimal metadata here.
+ * Amounts are scaled out of base units before the price is applied. Skipping
+ * that step overstates every figure by 10^decimals.
  */
 export async function getBinnedFees(pool: DbPool, query: URLSearchParams): Promise<BinnedFeeRow[]> {
   const relayers = parseRelayers(query.get('relayers'));
@@ -281,7 +285,7 @@ export async function getBinnedFees(pool: DbPool, query: URLSearchParams): Promi
        )::date AS day
      )
      SELECT days.day::text AS day,
-            COALESCE(SUM(f.amount * p.usd), 0)::text AS usd
+            COALESCE(SUM(f.amount / power(10, p.decimals) * p.usd), 0)::text AS usd
      FROM days
      LEFT JOIN daily_relay_fees f
        ON f.day = days.day

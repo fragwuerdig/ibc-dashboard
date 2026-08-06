@@ -107,6 +107,44 @@ export async function fetchIndexStatus() {
     return (response.data as { chains: ChainIndexStatus[] }).chains;
 }
 
+export interface FeeTotalResponse {
+    chain_id: string,
+    denom: string,
+    /** Native amount in base units. A string because 18-decimal denominations
+     *  exceed the safe integer range. */
+    amount: string,
+    tx_count: string,
+    /** Null when the denomination has no cached price -- unknown, not zero. */
+    usd: string | null,
+    /** When the price was fetched, so the figure can be captioned with it. */
+    priced_at: string | null
+}
+
+export async function fetchFeeTotals(
+    relayers?: string[],
+    timeRange?: { from?: number; to?: number },
+    chain?: string
+) {
+    const params = {
+        relayers: relayers ? relayers.join(',') : undefined,
+        timestampStart: timeRange?.from,
+        timestampEnd: timeRange?.to,
+        chain,
+    }
+    const response = await axios.get(`${API_URL}/api/v1/fee_totals`, { params });
+    return response.data as FeeTotalResponse[];
+}
+
+export async function fetchDailyBinnedFees(
+    relayers?: string[]
+) {
+    const params = {
+        relayers: relayers ? relayers.join(',') : undefined,
+    }
+    const response = await axios.get(`${API_URL}/api/v1/binned_fees`, { params });
+    return response.data as { day: string; usd: number }[];
+}
+
 export async function fetchNumRelayedTransactions(
     relayers?: string[]
 ) {

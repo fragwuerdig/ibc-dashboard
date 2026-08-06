@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { DENOM_PRICE_IDS, priceIdFor, pricedIds } from '../../src/config/denoms.js';
+import { DENOM_META, metaFor, pricedIds } from '../../src/config/denoms.js';
 import type { DbPool } from '../../src/db/pool.js';
 import { fetchPrices, PriceFetchError } from '../../src/prices/coingecko.js';
 import { refreshPrices } from '../../src/prices/poller.js';
@@ -27,7 +27,9 @@ function stubFetch(body: unknown, status = 200): typeof fetch {
 }
 
 async function priceRows() {
-  const { rows } = await pool.query('SELECT denom, usd::text AS usd FROM denom_prices ORDER BY denom');
+  const { rows } = await pool.query(
+    'SELECT denom, usd::text AS usd, decimals FROM denom_prices ORDER BY denom',
+  );
   return rows;
 }
 
@@ -35,18 +37,18 @@ describe('denomination mapping', () => {
   it('maps Terra Classic to Luna Classic, not the post-fork chain', () => {
     // terra-luna-2 trades orders of magnitude higher; confusing the two would
     // silently inflate every Terra Classic total.
-    expect(priceIdFor('uluna')).toBe('terra-luna');
-    expect(Object.values(DENOM_PRICE_IDS)).not.toContain('terra-luna-2');
+    expect(metaFor('uluna')?.priceId).toBe('terra-luna');
+    expect(Object.values(DENOM_META).map((m) => m.priceId)).not.toContain('terra-luna-2');
   });
 
   it('covers every denomination fees are actually paid in', () => {
     for (const denom of ['uluna', 'uosmo', 'uaxl', 'uusdc']) {
-      expect(priceIdFor(denom), `${denom} should be priceable`).toBeTruthy();
+      expect(metaFor(denom), `${denom} should be priceable`).toBeTruthy();
     }
   });
 
   it('returns nothing for an unmapped denomination', () => {
-    expect(priceIdFor('weth-wei')).toBeUndefined();
+    expect(metaFor('weth-wei')).toBeUndefined();
   });
 
   it('requests each provider id once', () => {
@@ -58,17 +60,22 @@ describe('fetchPrices', () => {
   it('returns one entry per denomination the provider answered for', async () => {
     const prices = await fetchPrices({ fetchImpl: stubFetch(OK_BODY) });
 
-    expect(prices.get('uluna')).toBe(4.946e-5);
-    expect(prices.get('uosmo')).toBe(0.02819537);
-    expect(prices.get('uaxl')).toBe(0.03631919);
-    expect(prices.get('uusdc')).toBe(0.999457);
+    expect(prices.get('uluna')?.usd).toBe(4.946e-5);
+    expect(prices.get('uosmo')?.usd).toBe(0.02819537);
+    expect(prices.get('uaxl')?.usd).toBe(0.03631919);
+    expect(prices.get('uusdc')?.usd).toBe(0.999457);
+  });
+
+  it('carries the denomination decimals alongside the price', () => {
+    // Without these the conversion applies a per-token price to base units.
+    expect(metaFor('uluna')?.decimals).toBe(6);
   });
 
   it('omits a denomination the provider did not answer for', async () => {
     const partial = { osmosis: { usd: 0.028 } };
     const prices = await fetchPrices({ fetchImpl: stubFetch(partial) });
 
-    expect(prices.get('uosmo')).toBe(0.028);
+    expect(prices.get('uosmo')?.usd).toBe(0.028);
     expect(prices.has('uluna')).toBe(false);
   });
 
@@ -105,11 +112,12 @@ describe('fetchPrices', () => {
 });
 
 describe('refreshPrices', () => {
-  it('writes one row per priced denomination', async () => {
+  it('writes one row per priced denomination, with its decimals', async () => {
     await refreshPrices(pool, { fetchImpl: stubFetch(OK_BODY) });
 
     const rows = await priceRows();
     expect(rows.map((r) => r.denom)).toEqual(['uaxl', 'uluna', 'uosmo', 'uusd', 'uusdc']);
+    expect(rows.every((r) => r.decimals === 6)).toBe(true);
   });
 
   it('updates in place rather than inserting duplicates', async () => {

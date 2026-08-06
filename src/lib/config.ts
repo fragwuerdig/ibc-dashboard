@@ -137,7 +137,8 @@ export const RELAYERS: Record<string, RelayerConfig> = {
     addresses: [
       "terra1hfhr4uup3n8wca6ksl2fs07w4hmx3qytaqyvj4",
       "osmo1k5pp46xyhu4w9sa6dlzjs5yaw9py078dem9xks",
-      "axelar1k5pp46xyhu4w9sa6dlzjs5yaw9py078d4wq7tr"
+      "axelar1k5pp46xyhu4w9sa6dlzjs5yaw9py078d4wq7tr",
+      "noble1k5pp46xyhu4w9sa6dlzjs5yaw9py078derr7cv"
     ],
   },
   "all": {
