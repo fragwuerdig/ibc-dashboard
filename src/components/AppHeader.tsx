@@ -6,6 +6,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Button } from "./ui/button";
 import NodesLogo from "./NodesLogo";
+import IndexWarning from "./IndexWarning";
 import { useEffect, useState } from "react";
 import { useNav } from "@/providers/NavProvider";
 
@@ -54,14 +55,17 @@ export function AppHeader() {
 
                     </div>
 
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setDarkMode(!darkMode)}
-                        className="inline-flex items-center gap-2"
-                    >
-                        {darkMode ? "Light" : "Dark"}
-                    </Button>
+                    <div className="flex items-center gap-3">
+                        <IndexWarning />
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setDarkMode(!darkMode)}
+                            className="inline-flex items-center gap-2"
+                        >
+                            {darkMode ? "Light" : "Dark"}
+                        </Button>
+                    </div>
                 </div>
             </header>
 
@@ -77,7 +81,8 @@ export function AppHeader() {
                     </div>
 
                     {/* Mobile dropdown */}
-                    <div className="flex">
+                    <div className="flex items-center gap-3">
+                        <IndexWarning />
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                                 <button>

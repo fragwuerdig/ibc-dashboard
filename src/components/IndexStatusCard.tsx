@@ -7,9 +7,9 @@ const LIVE_THRESHOLD = 500
 /** Past this cursor age the indexer has stopped making progress on the chain. */
 const STALLED_AFTER_SECONDS = 300
 
-type State = "live" | "catching-up" | "stalled" | "starting"
+export type State = "live" | "catching-up" | "stalled" | "starting"
 
-function stateOf(status: ChainIndexStatus): State {
+export function stateOf(status: ChainIndexStatus): State {
   if (status.age_seconds > STALLED_AFTER_SECONDS) return "stalled"
   if (!status.head_height || !status.floor_height) return "starting"
   return Number(status.head_height) - Number(status.last_height) <= LIVE_THRESHOLD
@@ -161,7 +161,10 @@ export default function IndexStatusCard({ status }: { status: ChainIndexStatus }
           Block {Number(status.last_height).toLocaleString()}
           {status.head_height && ` / ${Number(status.head_height).toLocaleString()}`}
         </span>
-        <span>Checked {formatAge(status.age_seconds)}</span>
+        {/* "Updated", not "checked": the timestamp moves when a window of blocks
+            is committed, which during backfill can be minutes apart. Calling it
+            a check invited the reading that the indexer had gone quiet. */}
+        <span>Updated {formatAge(status.age_seconds)}</span>
       </div>
 
       {status.open_gaps > 0 && (
