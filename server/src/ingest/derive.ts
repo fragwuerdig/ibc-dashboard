@@ -1,6 +1,7 @@
 import type { ChainConfig } from '../config/chains.js';
 import { decodeTx, type PacketKey } from '../decode/events.js';
 import { readCursor, writeCursor, writeProgress } from '../db/cursors.js';
+import { recordProgressSample } from '../db/progress.js';
 import { insertFees } from '../db/fees.js';
 import { listOpenGaps, type IngestGap } from '../db/gaps.js';
 import { attachTimes, insertLegs, insertSends } from '../db/legs.js';
@@ -117,6 +118,7 @@ export async function deriveAvailable(chain: ChainConfig, deps: PipelineDeps): P
     await deriveSegment(chain, deps, segment);
     cursor = segment.maxHeight;
     derived += 1;
+    await recordProgressSample(deps.pool, chain.id, 'derive', cursor, captured);
 
     if (derived % PEERS_REFRESH_SEGMENTS === 0) {
       await refreshTopology(deps.pool);

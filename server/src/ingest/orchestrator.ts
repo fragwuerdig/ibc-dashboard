@@ -205,10 +205,8 @@ export async function walkChain(
     // been recorded in ingest_gaps, so progress does not depend on every
     // range being ingestable.
     await writeCursor(deps.pool, chain.id, phase, bounds.maxHeight);
-    // progress_samples has no phase column and feeds the /status estimate, so
-    // only the backfill phase samples into it.
-    if (phase === 'backfill') {
-      await recordProgressSample(deps.pool, chain.id, bounds.maxHeight, head);
+    if (phase === 'capture' || phase === 'backfill') {
+      await recordProgressSample(deps.pool, chain.id, 'capture', bounds.maxHeight, head);
     }
 
     cursor = bounds.maxHeight;

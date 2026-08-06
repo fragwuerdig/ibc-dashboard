@@ -88,41 +88,60 @@ export function createApiServer(pool: DbPool, config: AppConfig): Server {
   });
 }
 
-interface ChainStatus {
-  chain_id: string;
-  floor_height: string | null;
+/** One catch-up component of a chain: capture or derive. */
+interface ComponentStatus {
   last_height: string;
+  floor_height: string | null;
   head_height: string | null;
-  indexed_through: string | null;
-  updated_at: string;
-  age_seconds: number;
-  open_gaps: number;
-  gap_heights: number;
-  /** Seconds until the chain reaches head at the recently observed rate.
-   *  Null when there is not enough history yet, or when the gap is not
-   *  closing at all. */
+  updated_at: string | null;
+  age_seconds: number | null;
+  /** Seconds until this component reaches its own target at the recently
+   *  observed rate. Null when there is not enough history, or when the gap is
+   *  not closing at all. */
   eta_seconds: number | null;
   /** False when the gap is flat or widening, which no estimate can express. */
   converging: boolean | null;
 }
 
+interface ChainStatus {
+  chain_id: string;
+  /** Timestamp of the newest derived leg -- the honest answer to "how current
+   *  is the data this dashboard is showing", which follows derivation rather
+   *  than capture. */
+  indexed_through: string | null;
+  open_gaps: number;
+  gap_heights: number;
+  /** Walks the node and archives what it finds. Its target is the chain head. */
+  capture: ComponentStatus | null;
+  /** Rebuilds Postgres from the archive. Its target is the capture cursor, so
+   *  it can be complete while capture is still running, and vice versa. */
+  derive: ComponentStatus | null;
+}
+
+interface ComponentRow extends ComponentStatus {
+  chain_id: string;
+  phase: string;
+}
+
 /**
  * Per-chain ingestion progress, entirely from Postgres.
  *
+ * Two components per chain, each with its own cursor, bounds, and estimate.
+ * Rates are computed per component: capture and derive advance at different
+ * speeds and one routinely trails the other, so a single series interleaving
+ * both would describe neither.
+ *
  * The coverage bounds are written by the indexer rather than looked up here:
  * nothing on the read path may touch an RPC node.
- *
- * `indexed_through` is the timestamp of the newest leg on the chain, which is
- * the honest answer to "how current is this data" -- the cursor height alone
- * does not tell a reader what date they are looking at.
  */
 async function ingestionStatus(pool: DbPool): Promise<{ chains: ChainStatus[] }> {
-  const { rows } = await pool.query<ChainStatus>(
+  const { rows } = await pool.query<ComponentRow>(
     `WITH rate AS (
-       -- How fast the gap between cursor and head is closing, measured over
-       -- recent samples. The head moves too, so the rate of the *gap* is the
-       -- only figure an estimate can be built on.
+       -- How fast each component's gap to its own target is closing. The
+       -- target moves too, so the rate of the *gap* is the only figure an
+       -- estimate can be built on.
        SELECT chain_id,
+              component,
               COUNT(*) AS samples,
               EXTRACT(EPOCH FROM (MAX(sampled_at) - MIN(sampled_at))) AS span_seconds,
               (
@@ -131,24 +150,20 @@ async function ingestionStatus(pool: DbPool): Promise<{ chains: ChainStatus[] }>
               ) AS gap_closed
        FROM (
          SELECT s.*,
-                MIN(sampled_at) OVER (PARTITION BY chain_id) AS min_at,
-                MAX(sampled_at) OVER (PARTITION BY chain_id) AS max_at
+                MIN(sampled_at) OVER (PARTITION BY chain_id, component) AS min_at,
+                MAX(sampled_at) OVER (PARTITION BY chain_id, component) AS max_at
          FROM progress_samples s
          WHERE sampled_at > now() - INTERVAL '45 minutes'
        ) w
-       GROUP BY chain_id
+       GROUP BY chain_id, component
      )
      SELECT c.chain_id,
-            c.floor_height,
+            c.phase,
             c.last_height,
+            c.floor_height,
             c.head_height,
-            (
-              SELECT MAX(l.time) FROM relay_legs l WHERE l.chain_id = c.chain_id
-            ) AS indexed_through,
             c.updated_at,
             EXTRACT(EPOCH FROM (now() - c.updated_at))::int AS age_seconds,
-            COALESCE(g.open_gaps, 0)::int   AS open_gaps,
-            COALESCE(g.gap_heights, 0)::int AS gap_heights,
             CASE
               WHEN r.samples IS NULL OR r.samples < 3 OR r.span_seconds < 120 THEN NULL
               ELSE r.gap_closed > 0
@@ -160,15 +175,58 @@ async function ingestionStatus(pool: DbPool): Promise<{ chains: ChainStatus[] }>
                     / (r.gap_closed / r.span_seconds))::bigint
             END AS eta_seconds
      FROM chain_cursors c
+     LEFT JOIN rate r ON r.chain_id = c.chain_id AND r.component = c.phase
+     WHERE c.phase IN ('capture', 'derive')
+     ORDER BY c.chain_id, c.phase`,
+  );
+
+  const extra = await pool.query<{ chain_id: string; indexed_through: string | null; open_gaps: number; gap_heights: number }>(
+    `SELECT c.chain_id,
+            (SELECT MAX(l.time) FROM relay_legs l WHERE l.chain_id = c.chain_id) AS indexed_through,
+            COALESCE(g.open_gaps, 0)::int   AS open_gaps,
+            COALESCE(g.gap_heights, 0)::int AS gap_heights
+     FROM (SELECT DISTINCT chain_id FROM chain_cursors) c
      LEFT JOIN (
        SELECT chain_id, COUNT(*) AS open_gaps, SUM(to_height - from_height) AS gap_heights
        FROM ingest_gaps WHERE resolved_at IS NULL GROUP BY chain_id
-     ) g ON g.chain_id = c.chain_id
-     LEFT JOIN rate r ON r.chain_id = c.chain_id
-     WHERE c.phase = 'backfill'
-     ORDER BY c.chain_id`,
+     ) g ON g.chain_id = c.chain_id`,
   );
-  return { chains: rows.map((row) => ({ ...row, eta_seconds: row.eta_seconds === null ? null : Number(row.eta_seconds) })) };
+
+  const byChain = new Map<string, ChainStatus>();
+  for (const row of extra.rows) {
+    byChain.set(row.chain_id, {
+      chain_id: row.chain_id,
+      indexed_through: row.indexed_through,
+      open_gaps: row.open_gaps,
+      gap_heights: row.gap_heights,
+      capture: null,
+      derive: null,
+    });
+  }
+
+  for (const row of rows) {
+    const chain = byChain.get(row.chain_id);
+    if (!chain) continue;
+    const component: ComponentStatus = {
+      last_height: row.last_height,
+      floor_height: row.floor_height,
+      head_height: row.head_height,
+      updated_at: row.updated_at,
+      age_seconds: row.age_seconds === null ? null : Number(row.age_seconds),
+      eta_seconds: row.eta_seconds === null ? null : Number(row.eta_seconds),
+      converging: row.converging,
+    };
+    if (row.phase === 'capture') chain.capture = component;
+    if (row.phase === 'derive') chain.derive = component;
+  }
+
+  // A chain with no component rows at all has not started; it is omitted
+  // rather than reported as a chain stuck at zero.
+  return {
+    chains: [...byChain.values()]
+      .filter((chain) => chain.capture !== null || chain.derive !== null)
+      .sort((a, b) => a.chain_id.localeCompare(b.chain_id)),
+  };
 }
 
 function send(res: import('node:http').ServerResponse, status: number, body: unknown): void {
