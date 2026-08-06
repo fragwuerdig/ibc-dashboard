@@ -36,6 +36,8 @@ export interface PipelineDeps extends BackfillDeps {
   /** Bounds the tail loop. Tests only; in production it runs until shutdown. */
   maxTailPolls?: number;
   sleepImpl?: (ms: number) => Promise<void>;
+  /** Injectable so tests can drive time-based cadences. */
+  now?: () => number;
 }
 
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));

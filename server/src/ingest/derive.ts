@@ -25,9 +25,36 @@ import type { PipelineDeps } from './pipeline.js';
  * past it, losing that history from the cache with no error anywhere.
  */
 
-/** Segments between channel-topology rebuilds. Topology is a few dozen rows
- *  that change about never, and relearning it scans both raw tables. */
+/**
+ * How often the channel topology is relearned.
+ *
+ * Relearning scans both raw tables and re-derives every transfer still missing
+ * a destination chain -- a set that only grows, because a packet whose
+ * counterparty chain is outside the indexed set never resolves. Doing it per
+ * segment makes derivation slower every day it runs, which is the decay this
+ * bound exists to prevent. Topology itself is a few dozen rows that change
+ * about never, so a coarse cadence loses nothing.
+ *
+ * Both bounds apply: whichever comes first. The count keeps a long catch-up
+ * from going far without refreshing; the interval keeps a short run, or a
+ * steady state deriving one segment at a time, from refreshing constantly.
+ */
 const PEERS_REFRESH_SEGMENTS = 100;
+const PEERS_REFRESH_INTERVAL_MS = 5 * 60_000;
+
+interface RefreshState {
+  segmentsSince: number;
+  lastRefreshAt: number;
+}
+
+/** Per chain, held in memory: losing it on restart costs one extra refresh. */
+const refreshState = new Map<string, RefreshState>();
+
+export function shouldRefreshTopology(state: RefreshState, now: number): boolean {
+  if (state.segmentsSince === 0) return false;
+  if (state.segmentsSince >= PEERS_REFRESH_SEGMENTS) return true;
+  return now - state.lastRefreshAt >= PEERS_REFRESH_INTERVAL_MS;
+}
 
 const RESTART_BASE_MS = 15_000;
 const RESTART_MAX_MS = 5 * 60_000;
@@ -96,6 +123,8 @@ export async function deriveAvailable(chain: ChainConfig, deps: PipelineDeps): P
   await writeProgress(deps.pool, chain.id, 'derive', segments[0]!.minHeight, captured);
 
   const gaps = await listOpenGaps(deps.pool, chain.id);
+  const state = refreshState.get(chain.id) ?? { segmentsSince: 0, lastRefreshAt: 0 };
+  refreshState.set(chain.id, state);
   let derived = 0;
 
   for (const segment of segments) {
@@ -120,17 +149,16 @@ export async function deriveAvailable(chain: ChainConfig, deps: PipelineDeps): P
     derived += 1;
     await recordProgressSample(deps.pool, chain.id, 'derive', cursor, captured);
 
-    if (derived % PEERS_REFRESH_SEGMENTS === 0) {
+    state.segmentsSince += 1;
+    if (shouldRefreshTopology(state, deps.now?.() ?? Date.now())) {
       await refreshTopology(deps.pool);
+      state.segmentsSince = 0;
+      state.lastRefreshAt = deps.now?.() ?? Date.now();
     }
   }
 
   if (derived > 0) {
     logger.info('derived segments', { chain: chain.id, segments: derived, through: cursor });
-    // Topology is refreshed at the end of a catch-up run too, so a chain that
-    // finished with fewer than the periodic threshold still resolves the
-    // destination chain of packets whose receive leg was never indexed.
-    await refreshTopology(deps.pool);
   }
 
   return derived > 0;

@@ -8,7 +8,7 @@ import { readCursor, writeCursor } from '../../src/db/cursors.js';
 import { recordGap } from '../../src/db/gaps.js';
 import type { DbPool } from '../../src/db/pool.js';
 import { openSegment } from '../../src/archive/writer.js';
-import { deriveAvailable } from '../../src/ingest/derive.js';
+import { deriveAvailable, shouldRefreshTopology } from '../../src/ingest/derive.js';
 import { setupDb, truncateAll, TEST_DATABASE_URL } from '../db/helpers.js';
 
 const pool: DbPool = await setupDb();
@@ -272,5 +272,55 @@ describe('derive matches what live ingestion produced', () => {
       { denom: 'uluna', amount: '36905748' },
       { denom: 'uosmo', amount: '50432' },
     ]);
+  });
+});
+
+/**
+ * Relearning topology scans both raw tables and re-derives every transfer
+ * still missing a destination chain -- a set that only grows. Running it per
+ * segment makes derivation slower every day, which is the decay this cadence
+ * exists to prevent.
+ */
+describe('topology refresh cadence', () => {
+  const MINUTE = 60_000;
+
+  it('does not refresh when nothing was derived', () => {
+    expect(shouldRefreshTopology({ segmentsSince: 0, lastRefreshAt: 0 }, 10 * MINUTE)).toBe(false);
+  });
+
+  it('does not refresh after a single segment moments after the last one', () => {
+    // The steady state: derivation follows capture one segment at a time, and
+    // must not pay a full rescan for each.
+    const now = 100 * MINUTE;
+    expect(shouldRefreshTopology({ segmentsSince: 1, lastRefreshAt: now - 1000 }, now)).toBe(false);
+  });
+
+  it('refreshes once the segment count is reached', () => {
+    const now = 100 * MINUTE;
+    expect(shouldRefreshTopology({ segmentsSince: 100, lastRefreshAt: now }, now)).toBe(true);
+  });
+
+  it('refreshes a short run once the interval has passed', () => {
+    // A catch-up that finished with only a few segments still resolves the
+    // destination chain of packets whose receive leg was never indexed.
+    const now = 100 * MINUTE;
+    expect(shouldRefreshTopology({ segmentsSince: 3, lastRefreshAt: now - 6 * MINUTE }, now)).toBe(true);
+  });
+
+  it('bounds refreshes to one per interval however many segments arrive', () => {
+    // Simulates the steady state: one segment per call, called constantly.
+    let state = { segmentsSince: 0, lastRefreshAt: 0 };
+    let refreshes = 0;
+    for (let tick = 0; tick < 600; tick++) {
+      const now = tick * 10_000; // a segment every ten seconds for 100 minutes
+      state.segmentsSince += 1;
+      if (shouldRefreshTopology(state, now)) {
+        refreshes += 1;
+        state = { segmentsSince: 0, lastRefreshAt: now };
+      }
+    }
+    // 100 minutes at a five-minute floor: about twenty, not six hundred.
+    expect(refreshes).toBeLessThanOrEqual(21);
+    expect(refreshes).toBeGreaterThan(0);
   });
 });
