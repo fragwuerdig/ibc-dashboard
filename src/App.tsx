@@ -4,6 +4,7 @@ import { NavProvider } from "./providers/NavProvider"
 import AppContent from "./components/AppContent"
 import { SelectedRelayerProvider } from "./providers/SelectedRelayerProvider"
 import { IndexStatusProvider } from "./providers/IndexStatusProvider"
+import Footer from "./components/Footer"
 
 function App() {
   return (
@@ -11,9 +12,12 @@ function App() {
       <NavProvider>
         <SelectedRelayerProvider>
           <IndexStatusProvider>
-            <AppHeader />
-            <div className="flex min-h-svh flex-col items-center justify-center width-full lg:pl-64 lg:pr-64 pl-2 pr-2">
-              <AppContent />
+            <div className="flex min-h-svh flex-col">
+              <AppHeader />
+              <div className="flex flex-1 flex-col items-center justify-center width-full lg:pl-64 lg:pr-64 pl-2 pr-2">
+                <AppContent />
+              </div>
+              <Footer />
             </div>
           </IndexStatusProvider>
         </SelectedRelayerProvider>
