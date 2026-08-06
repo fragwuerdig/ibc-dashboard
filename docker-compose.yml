@@ -49,6 +49,12 @@ services:
       - .env
     environment:
       ROLE: ingest
+    volumes:
+      # The raw archive is the source of truth every derived table is rebuilt
+      # from, so it outlives the database and must not live inside a container
+      # layer. Sized in tens of gigabytes and grows for as long as the indexer
+      # runs.
+      - archive:${ARCHIVE_DIR:-/archive}
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -115,3 +121,4 @@ services:
 
 volumes:
   pgdata:
+  archive:

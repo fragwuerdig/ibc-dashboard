@@ -21,6 +21,9 @@ export interface AppConfig {
   readonly corsOrigin: string;
   readonly priceRefreshSeconds: number;
   readonly priceApiUrl: string | null;
+  /** Root of the raw transaction archive, the source of truth every derived
+   *  table is rebuilt from. */
+  readonly archiveDir: string;
 }
 
 export class MissingEnvError extends Error {
@@ -53,6 +56,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     corsOrigin: env.CORS_ORIGIN ?? '*',
     priceRefreshSeconds: positiveInt(env, 'PRICE_REFRESH_SECONDS', 300),
     priceApiUrl: env.PRICE_API_URL === undefined || env.PRICE_API_URL === '' ? null : env.PRICE_API_URL,
+    archiveDir: nonEmpty(env, 'ARCHIVE_DIR', '/archive'),
   };
 }
 
@@ -94,6 +98,13 @@ function positiveInt(env: NodeJS.ProcessEnv, name: string, fallback: number): nu
     throw new InvalidEnvError(name, raw, 'a positive integer');
   }
   return parsed;
+}
+
+function nonEmpty(env: NodeJS.ProcessEnv, name: string, fallback: string): string {
+  const raw = env[name];
+  if (raw === undefined || raw === '') return fallback;
+  if (/\s/.test(raw)) throw new InvalidEnvError(name, raw, 'a path without whitespace');
+  return raw.endsWith('/') && raw !== '/' ? raw.slice(0, -1) : raw;
 }
 
 function parseBoolean(env: NodeJS.ProcessEnv, name: string, fallback: boolean): boolean {
