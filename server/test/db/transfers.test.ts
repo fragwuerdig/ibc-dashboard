@@ -5,7 +5,8 @@ import { bumpRollups, rebuildRollups } from '../../src/db/rollups.js';
 import {
   deriveAllTransfers,
   deriveTransfersForKeys,
-  refreshChannelPeers,
+  deriveUnresolvedTransfers,
+  rebuildChannelPeers,
 } from '../../src/db/transfers.js';
 import { makeLeg, makeSend, setupDb, truncateAll } from './helpers.js';
 
@@ -35,8 +36,15 @@ async function ingest(sends: PersistedSend[], legs: PersistedLeg[]): Promise<voi
       const inserted = await insertLegs(client, legs);
       await bumpRollups(client, inserted);
     }
-    await refreshChannelPeers(client);
     await deriveTransfersForKeys(client, [...sends, ...legs]);
+  });
+}
+
+/** The periodic topology refresh, which backfill runs every N windows. */
+async function refreshTopology(): Promise<void> {
+  await withTransaction(pool, async (client) => {
+    await rebuildChannelPeers(client);
+    await deriveUnresolvedTransfers(client);
   });
 }
 
@@ -129,6 +137,10 @@ describe('correlation', () => {
       [makeLeg('columbus-5', 'timeout', { sequence: '2' })],
     );
 
+    // Topology is not consulted per window, so the timeout resolves on the
+    // next refresh rather than on the window that wrote it.
+    await refreshTopology();
+
     const rows = await transfers();
     const timedOut = rows.find((r) => r.result_type === 'timedout');
     expect(timedOut?.to_chain).toBe('osmosis-1');
@@ -214,16 +226,41 @@ describe('correlation', () => {
     ];
 
     await ingest(sends, legs);
+    // The per-window path leaves topology-only fields for the periodic refresh,
+    // so the paths are comparable once that has run -- not before.
+    await refreshTopology();
     const incremental = await transfers();
 
     await pool.query('TRUNCATE transfers');
     await withTransaction(pool, async (client) => {
-      await refreshChannelPeers(client);
+      await rebuildChannelPeers(client);
       await deriveAllTransfers(client);
     });
     const batch = await transfers();
 
     expect(batch).toEqual(incremental);
+  });
+
+  it('repairs a transfer left unresolved by topology that was not yet known', async () => {
+    // A timeout on a channel nothing else has traversed yet: no receive leg
+    // exists to name the destination, and channel_peers cannot supply it
+    // either. Nothing will touch this packet's key again, so without the
+    // repair pass the row would keep a null to_chain permanently.
+    await ingest(
+      [makeSend('columbus-5', { sequence: '50', srcChannel: 'channel-9' })],
+      [makeLeg('columbus-5', 'timeout', { sequence: '50', srcChannel: 'channel-9' })],
+    );
+    expect((await transfers())[0]?.to_chain).toBeNull();
+
+    // Later traffic on the same channel reveals where it goes.
+    await ingest(
+      [makeSend('columbus-5', { sequence: '51', srcChannel: 'channel-9' })],
+      [makeLeg('osmosis-1', 'receive', { sequence: '51', srcChannel: 'channel-9' })],
+    );
+    await refreshTopology();
+
+    const timedOut = (await transfers()).find((r) => r.result_type === 'timedout');
+    expect(timedOut?.to_chain).toBe('osmosis-1');
   });
 });
 
