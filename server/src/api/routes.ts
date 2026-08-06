@@ -199,3 +199,98 @@ export async function getAmountTxs(pool: DbPool, query: URLSearchParams): Promis
   const byType = new Map(rows.map((row) => [row.leg_type, row.count]));
   return LEG_TYPES.map((type) => ({ type, count: byType.get(type) ?? '0' }));
 }
+
+export interface FeeTotalRow {
+  chain_id: string;
+  denom: string;
+  /** Native amount in base units, as a string -- 18-decimal denominations
+   *  exceed the safe integer range. */
+  amount: string;
+  tx_count: string;
+  /** Null when the denomination has no cached price. Never zero: an unpriced
+   *  denomination is unknown, not worthless. */
+  usd: string | null;
+  /** When the price was fetched, so the figure can be captioned with it. */
+  priced_at: string | null;
+}
+
+/**
+ * Relayer spend per chain and denomination.
+ *
+ * Served from the rollup rather than relay_txs: the summary carries no time
+ * filter at all, so answering it from the transaction table would scan every
+ * row on every request.
+ */
+export async function getFeeTotals(pool: DbPool, query: URLSearchParams): Promise<FeeTotalRow[]> {
+  const relayers = parseRelayers(query.get('relayers'));
+  const chain = parseChain(query.get('chain'));
+  const start = parseTimestamp(query.get('timestampStart'));
+  const end = parseTimestamp(query.get('timestampEnd'));
+
+  const where: string[] = [];
+  const values: unknown[] = [];
+
+  if (relayers) { values.push(relayers); where.push(`f.payer = ANY($${values.length}::text[])`); }
+  if (chain) { values.push(chain); where.push(`f.chain_id = $${values.length}`); }
+  if (start) { values.push(start); where.push(`f.day >= ($${values.length}::timestamptz AT TIME ZONE 'UTC')::date`); }
+  if (end) { values.push(end); where.push(`f.day <= ($${values.length}::timestamptz AT TIME ZONE 'UTC')::date`); }
+
+  const { rows } = await pool.query<FeeTotalRow>(
+    `SELECT f.chain_id,
+            f.denom,
+            SUM(f.amount)::text   AS amount,
+            SUM(f.tx_count)::text AS tx_count,
+            CASE WHEN p.usd IS NULL THEN NULL ELSE (SUM(f.amount) * p.usd)::text END AS usd,
+            p.fetched_at AS priced_at
+     FROM daily_relay_fees f
+     LEFT JOIN denom_prices p ON p.denom = f.denom
+     ${where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''}
+     GROUP BY f.chain_id, f.denom, p.usd, p.fetched_at
+     ORDER BY f.chain_id, f.denom`,
+    values,
+  );
+  return rows;
+}
+
+export interface BinnedFeeRow {
+  day: string;
+  /** Summed across denominations at each denomination's current price.
+   *  Unpriced denominations contribute nothing rather than distorting the bar. */
+  usd: number;
+}
+
+/**
+ * Thirty daily buckets of USD spend, zero-filled.
+ *
+ * Zero-filled for the same reason binned_txs is: the chart indexes fixed
+ * positions when building axis ticks, so a quiet day must be a zero bar rather
+ * than a missing entry that shortens the axis.
+ *
+ * The USD conversion divides in base units, so it is exact for the display
+ * precision involved and needs no per-denomination decimal metadata here.
+ */
+export async function getBinnedFees(pool: DbPool, query: URLSearchParams): Promise<BinnedFeeRow[]> {
+  const relayers = parseRelayers(query.get('relayers'));
+
+  const { rows } = await pool.query<{ day: string; usd: string }>(
+    `WITH days AS (
+       SELECT generate_series(
+         (now() AT TIME ZONE 'UTC')::date - INTERVAL '29 days',
+         (now() AT TIME ZONE 'UTC')::date,
+         INTERVAL '1 day'
+       )::date AS day
+     )
+     SELECT days.day::text AS day,
+            COALESCE(SUM(f.amount * p.usd), 0)::text AS usd
+     FROM days
+     LEFT JOIN daily_relay_fees f
+       ON f.day = days.day
+      AND ($1::text[] IS NULL OR f.payer = ANY($1::text[]))
+     LEFT JOIN denom_prices p ON p.denom = f.denom
+     GROUP BY days.day
+     ORDER BY days.day`,
+    [relayers],
+  );
+
+  return rows.map((row) => ({ day: row.day, usd: Number(row.usd) }));
+}

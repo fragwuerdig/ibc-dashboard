@@ -2,7 +2,14 @@ import { createServer, type Server } from 'node:http';
 import type { AppConfig } from '../config/env.js';
 import type { DbPool } from '../db/pool.js';
 import { logger } from '../log.js';
-import { getAmountTxs, getBinnedTxs, getRelayTxs, getTransfers } from './routes.js';
+import {
+  getAmountTxs,
+  getBinnedFees,
+  getBinnedTxs,
+  getFeeTotals,
+  getRelayTxs,
+  getTransfers,
+} from './routes.js';
 
 type Handler = (pool: DbPool, query: URLSearchParams) => Promise<unknown>;
 
@@ -11,6 +18,8 @@ const ROUTES: Record<string, Handler> = {
   '/api/v1/relay_txs': getRelayTxs,
   '/api/v1/binned_txs': getBinnedTxs,
   '/api/v1/amount_txs': getAmountTxs,
+  '/api/v1/fee_totals': getFeeTotals,
+  '/api/v1/binned_fees': getBinnedFees,
 };
 
 /**
