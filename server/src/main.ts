@@ -26,11 +26,17 @@ async function main(): Promise<void> {
 
   // Prices are cached in Postgres so no request touches a provider on the read
   // path, the same rule that keeps RPC nodes off it.
-  const stopPrices = startPricePoller(pool, {
-    intervalMs: config.priceRefreshSeconds * 1000,
-    baseUrl: config.priceApiUrl ?? undefined,
-    signal: shutdown.signal,
-  });
+  //
+  // Only the read-serving role polls. The indexer and the API run as separate
+  // containers against one database, so polling in both would double the
+  // provider calls to write the same rows.
+  const stopPrices = server === null
+    ? () => undefined
+    : startPricePoller(pool, {
+        intervalMs: config.priceRefreshSeconds * 1000,
+        baseUrl: config.priceApiUrl ?? undefined,
+        signal: shutdown.signal,
+      });
 
   try {
     if (config.role === 'ingest' || config.role === 'both') {
