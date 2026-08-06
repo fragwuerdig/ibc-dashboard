@@ -47,6 +47,14 @@ describe('denomination mapping', () => {
     }
   });
 
+  it('prices the ATOM trace Noble fees are paid in', () => {
+    // Fees are stored under the denom the chain reports, and the price join
+    // matches on that string, so the trace has to be mapped rather than uatom.
+    const trace = 'ibc/EF48E6B1A1A19F47ECAEA62F5670C37C0580E86A9E88498B7E393EB6F49F33C0';
+    expect(metaFor(trace)?.priceId).toBe('cosmos');
+    expect(metaFor(trace)?.decimals).toBe(6);
+  });
+
   it('returns nothing for an unmapped denomination', () => {
     expect(metaFor('weth-wei')).toBeUndefined();
   });

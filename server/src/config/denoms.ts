@@ -23,6 +23,16 @@ export const DENOM_META: Readonly<Record<string, DenomMeta>> = {
   uosmo: { priceId: 'osmosis', decimals: 6 },
   uaxl: { priceId: 'axelar', decimals: 6 },
   uusdc: { priceId: 'usd-coin', decimals: 6 },
+  uatom: { priceId: 'cosmos', decimals: 6 },
+  // Noble relaying fees are paid in ATOM that arrived over transfer/channel-4,
+  // and fees are stored under the denom exactly as the chain reports it. The
+  // price join matches that string, so the trace -- not the base denom -- is
+  // the key here. A different channel hashes differently and would need its own
+  // entry; resolving traces at ingest would make one uatom entry cover them all.
+  'ibc/EF48E6B1A1A19F47ECAEA62F5670C37C0580E86A9E88498B7E393EB6F49F33C0': {
+    priceId: 'cosmos',
+    decimals: 6,
+  },
 };
 
 export function metaFor(denom: string): DenomMeta | undefined {
