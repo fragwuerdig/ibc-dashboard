@@ -64,6 +64,26 @@ export const DENOMS: Record<string, CoinConfig> = {
     icon: "/denoms/uusdc.png",
     minDecimals: 2,
   },
+  "uatom": {
+    symbol: "ATOM",
+    decimals: 6,
+    name: "Cosmos Hub",
+    icon: "/denoms/uatom.png",
+    minDecimals: 2,
+  },
+  // Relaying fees are paid on Noble in ATOM that arrived over transfer/channel-4,
+  // and the API passes the trace through unresolved. coinConfigForDenom keys on
+  // the last "/" segment, so the hash is the lookup key -- without this the fee
+  // table renders the bare hash. Tied to that one channel: a different route
+  // hashes differently and falls through again. Resolving traces server-side is
+  // the fix that generalises, and would also let the denom be priced.
+  "EF48E6B1A1A19F47ECAEA62F5670C37C0580E86A9E88498B7E393EB6F49F33C0": {
+    symbol: "ATOM",
+    decimals: 6,
+    name: "Cosmos Hub",
+    icon: "/denoms/uatom.png",
+    minDecimals: 2,
+  },
   "ukrw": {
     symbol: "KRW",
     decimals: 6,
