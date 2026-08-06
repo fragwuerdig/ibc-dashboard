@@ -1,0 +1,24 @@
+# Builds the dashboard and serves it through nginx, which also proxies the API
+# so the browser talks to a single origin. That removes CORS from the picture
+# and lets the built assets use relative URLs rather than baking in a hostname.
+
+FROM node:24-alpine AS build
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+
+COPY tsconfig*.json vite.config.ts index.html ./
+COPY src ./src
+COPY public ./public
+
+# Empty by default, which yields same-origin requests. Override to point a
+# build at an API on another host.
+ARG VITE_API_URL=""
+ENV VITE_API_URL=$VITE_API_URL
+RUN npm run build
+
+FROM nginx:1.27-alpine AS runtime
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/dist /usr/share/nginx/html
+EXPOSE 80

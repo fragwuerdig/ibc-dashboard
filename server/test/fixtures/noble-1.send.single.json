@@ -1,0 +1,347 @@
+{
+  "hash": "A2E90FB85E6BCDE3CDD9B3C1472E2588EC8D52CDA6FC9D4EF9985B7A77140234",
+  "height": "56336387",
+  "index": 0,
+  "tx_result": {
+    "code": 0,
+    "data": "EjkKMS9pYmMuYXBwbGljYXRpb25zLnRyYW5zZmVyLnYxLk1zZ1RyYW5zZmVyUmVzcG9uc2USBAiD4Ds=",
+    "log": "",
+    "info": "",
+    "gas_wanted": "130000",
+    "gas_used": "112786",
+    "events": [
+      {
+        "type": "coin_spent",
+        "attributes": [
+          {
+            "key": "spender",
+            "value": "noble1qm9c6vufdq42qxfajnfcwga2h76a7s6saaf68m",
+            "index": true
+          },
+          {
+            "key": "amount",
+            "value": "13000uusdc",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "coin_received",
+        "attributes": [
+          {
+            "key": "receiver",
+            "value": "noble17xpfvakm2amg962yls6f84z3kell8c5lc6kgnn",
+            "index": true
+          },
+          {
+            "key": "amount",
+            "value": "13000uusdc",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "transfer",
+        "attributes": [
+          {
+            "key": "recipient",
+            "value": "noble17xpfvakm2amg962yls6f84z3kell8c5lc6kgnn",
+            "index": true
+          },
+          {
+            "key": "sender",
+            "value": "noble1qm9c6vufdq42qxfajnfcwga2h76a7s6saaf68m",
+            "index": true
+          },
+          {
+            "key": "amount",
+            "value": "13000uusdc",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "message",
+        "attributes": [
+          {
+            "key": "sender",
+            "value": "noble1qm9c6vufdq42qxfajnfcwga2h76a7s6saaf68m",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "tx",
+        "attributes": [
+          {
+            "key": "fee",
+            "value": "13000uusdc",
+            "index": true
+          },
+          {
+            "key": "fee_payer",
+            "value": "noble1qm9c6vufdq42qxfajnfcwga2h76a7s6saaf68m",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "tx",
+        "attributes": [
+          {
+            "key": "acc_seq",
+            "value": "noble1qm9c6vufdq42qxfajnfcwga2h76a7s6saaf68m/194",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "tx",
+        "attributes": [
+          {
+            "key": "signature",
+            "value": "xxuQbbqGW/yXwXeZQP9ybK1V53xYcqLEGoThX41BtHNPEHtzeLo28IkF89h8HP8vvv23NE2LD9Mv/1cmsJL2Vw==",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "message",
+        "attributes": [
+          {
+            "key": "action",
+            "value": "/ibc.applications.transfer.v1.MsgTransfer",
+            "index": true
+          },
+          {
+            "key": "sender",
+            "value": "noble1qm9c6vufdq42qxfajnfcwga2h76a7s6saaf68m",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "0",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "coin_spent",
+        "attributes": [
+          {
+            "key": "spender",
+            "value": "noble1qm9c6vufdq42qxfajnfcwga2h76a7s6saaf68m",
+            "index": true
+          },
+          {
+            "key": "amount",
+            "value": "145438000uusdc",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "0",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "coin_received",
+        "attributes": [
+          {
+            "key": "receiver",
+            "value": "noble1kq2rzz6fq2q7fsu75a9g7cpzjeanmk68qxshr6",
+            "index": true
+          },
+          {
+            "key": "amount",
+            "value": "145438000uusdc",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "0",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "transfer",
+        "attributes": [
+          {
+            "key": "recipient",
+            "value": "noble1kq2rzz6fq2q7fsu75a9g7cpzjeanmk68qxshr6",
+            "index": true
+          },
+          {
+            "key": "sender",
+            "value": "noble1qm9c6vufdq42qxfajnfcwga2h76a7s6saaf68m",
+            "index": true
+          },
+          {
+            "key": "amount",
+            "value": "145438000uusdc",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "0",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "message",
+        "attributes": [
+          {
+            "key": "sender",
+            "value": "noble1qm9c6vufdq42qxfajnfcwga2h76a7s6saaf68m",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "0",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "send_packet",
+        "attributes": [
+          {
+            "key": "packet_data",
+            "value": "{\"amount\":\"145438000\",\"denom\":\"uusdc\",\"receiver\":\"osmo1qm9c6vufdq42qxfajnfcwga2h76a7s6sa90zf8\",\"sender\":\"noble1qm9c6vufdq42qxfajnfcwga2h76a7s6saaf68m\"}",
+            "index": true
+          },
+          {
+            "key": "packet_data_hex",
+            "value": "7b22616d6f756e74223a22313435343338303030222c2264656e6f6d223a227575736463222c227265636569766572223a226f736d6f31716d39633676756664713432717866616a6e66637767613268373661377336736139307a6638222c2273656e646572223a226e6f626c6531716d39633676756664713432717866616a6e666377676132683736613773367361616636386d227d",
+            "index": true
+          },
+          {
+            "key": "packet_timeout_height",
+            "value": "0-0",
+            "index": true
+          },
+          {
+            "key": "packet_timeout_timestamp",
+            "value": "1785959315180000000",
+            "index": true
+          },
+          {
+            "key": "packet_sequence",
+            "value": "978947",
+            "index": true
+          },
+          {
+            "key": "packet_src_port",
+            "value": "transfer",
+            "index": true
+          },
+          {
+            "key": "packet_src_channel",
+            "value": "channel-1",
+            "index": true
+          },
+          {
+            "key": "packet_dst_port",
+            "value": "transfer",
+            "index": true
+          },
+          {
+            "key": "packet_dst_channel",
+            "value": "channel-750",
+            "index": true
+          },
+          {
+            "key": "packet_channel_ordering",
+            "value": "ORDER_UNORDERED",
+            "index": true
+          },
+          {
+            "key": "packet_connection",
+            "value": "connection-2",
+            "index": true
+          },
+          {
+            "key": "connection_id",
+            "value": "connection-2",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "0",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "message",
+        "attributes": [
+          {
+            "key": "module",
+            "value": "ibc_channel",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "0",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "ibc_transfer",
+        "attributes": [
+          {
+            "key": "sender",
+            "value": "noble1qm9c6vufdq42qxfajnfcwga2h76a7s6saaf68m",
+            "index": true
+          },
+          {
+            "key": "receiver",
+            "value": "osmo1qm9c6vufdq42qxfajnfcwga2h76a7s6sa90zf8",
+            "index": true
+          },
+          {
+            "key": "amount",
+            "value": "145438000",
+            "index": true
+          },
+          {
+            "key": "denom",
+            "value": "uusdc",
+            "index": true
+          },
+          {
+            "key": "memo",
+            "value": "",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "0",
+            "index": true
+          }
+        ]
+      },
+      {
+        "type": "message",
+        "attributes": [
+          {
+            "key": "module",
+            "value": "transfer",
+            "index": true
+          },
+          {
+            "key": "msg_index",
+            "value": "0",
+            "index": true
+          }
+        ]
+      }
+    ],
+    "codespace": ""
+  },
+  "tx": "CswBCr4BCikvaWJjLmFwcGxpY2F0aW9ucy50cmFuc2Zlci52MS5Nc2dUcmFuc2ZlchKQAQoIdHJhbnNmZXISCWNoYW5uZWwtMRoSCgV1dXNkYxIJMTQ1NDM4MDAwIixub2JsZTFxbTljNnZ1ZmRxNDJxeGZham5mY3dnYTJoNzZhN3M2c2FhZjY4bSorb3NtbzFxbTljNnZ1ZmRxNDJxeGZham5mY3dnYTJoNzZhN3M2c2E5MHpmODIAOICm6qSOkcDkGBIJdW5kZWZpbmVkEmkKUQpGCh8vY29zbW9zLmNyeXB0by5zZWNwMjU2azEuUHViS2V5EiMKIQL2gRjRLoAoYMx7dyoCuuYAEccpWAp2abhnL+ugYW151BIECgIIARjCARIUCg4KBXV1c2RjEgUxMzAwMBDQ9wcaQMcbkG26hlv8l8F3mUD/cmytVed8WHKixBqE4V+NQbRzTxB7c3i6NvCJBfPYfBz/L779tzRNiw/TL/9XJrCS9lc="
+}

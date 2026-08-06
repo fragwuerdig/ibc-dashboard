@@ -16,6 +16,7 @@ const NavContext = createContext<NavContextType | undefined>(undefined);
 const DEFAULT_NAV_ITEMS: NavItem[] = [
     { key: 'transfers', name: 'IBC Transfers' },
     { key: 'transactions', name: 'Transactions' },
+    { key: 'status', name: 'Index Status' },
 ];
 
 export const NavProvider = ({ children }: { children: ReactNode }) => {

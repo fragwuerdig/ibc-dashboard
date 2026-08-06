@@ -1,5 +1,9 @@
 
-export const API_URL = "https://ibc-api.luncgoblins.com"
+// Set VITE_API_URL at build time to point the dashboard elsewhere. An empty
+// value makes requests same-origin, which is how the Docker stack serves the
+// site and the API together behind one nginx. Unset keeps the public host, so
+// an external build is unaffected.
+export const API_URL = import.meta.env.VITE_API_URL ?? "https://ibc-api.luncgoblins.com"
 
 export interface CoinConfig {
   symbol: string;
@@ -13,6 +17,9 @@ export interface ChainConfig {
   name: string;
   icon: string;
   explorerUrlTxLookup: string;
+  /** Rough seconds per block. Only used to express a backlog in chain time,
+   *  which is far more readable than a raw block count. */
+  avgBlockSeconds: number;
 }
 
 export interface RelayerConfig {
@@ -98,18 +105,27 @@ export const DENOMS: Record<string, CoinConfig> = {
 export const CHAINS: Record<string, ChainConfig> = {
   "columbus-5": {
     name: "Terra Classic",
-    icon: "/chains/columbus-5.png",
+    icon: "/chains/columbus-5.svg",
     explorerUrlTxLookup: "https://finder.terraclassic.community/mainnet/tx/",
+    avgBlockSeconds: 6,
   },
   "osmosis-1": {
     name: "Osmosis",
-    icon: "/chains/osmosis.png",
+    icon: "/chains/osmosis.svg",
     explorerUrlTxLookup: "https://www.mintscan.io/osmosis/txs/",
+    avgBlockSeconds: 1,
   },
   "axelar-dojo-1": {
     name: "Axelar",
-    icon: "/chains/axelar.png",
+    icon: "/chains/axelar.svg",
     explorerUrlTxLookup: "https://axelarscan.io/tx/",
+    avgBlockSeconds: 5,
+  },
+  "noble-1": {
+    name: "Noble",
+    icon: "/chains/noble.svg",
+    explorerUrlTxLookup: "https://www.mintscan.io/noble/txs/",
+    avgBlockSeconds: 1,
   },
 }
 

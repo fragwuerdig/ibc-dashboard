@@ -15,7 +15,11 @@ dist-ssr
 # Environment files -- keep the placeholder examples, never the real values
 .env
 .env.*
+server/.env
 !.env.example
+
+# Agent worktrees
+.claude/worktrees/
 
 # Editor directories and files
 .vscode/*

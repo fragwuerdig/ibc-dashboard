@@ -1,0 +1,301 @@
+import type { ChainConfig } from '../config/chains.js';
+import type { AppConfig } from '../config/env.js';
+import { decodeTx, type PacketKey } from '../decode/events.js';
+import { readCursor, writeCursor, writeProgress } from '../db/cursors.js';
+import { attachTimes, insertLegs, insertSends } from '../db/legs.js';
+import { withTransaction, type DbPool } from '../db/pool.js';
+import { bumpRollups } from '../db/rollups.js';
+import { deriveTransfersForKeys, refreshChannelPeers } from '../db/transfers.js';
+import { recordGap } from '../db/gaps.js';
+import { recordProgressSample } from '../db/progress.js';
+import { logger } from '../log.js';
+import { CircuitOpenError, RpcClient, RpcError } from '../rpc/client.js';
+import {
+  IBC_ACTIONS,
+  fetchBlockTimes,
+  probeCoverage,
+  txSearchAll,
+  type HeightWindow,
+} from '../rpc/queries.js';
+import type { RpcTx } from '../rpc/schemas.js';
+
+/** Result counts per window, used to size the next one. */
+const WIDEN_BELOW = 200;
+const NARROW_ABOVE = 3_000;
+const MIN_WINDOW = 500;
+const MAX_WINDOW = 400_000;
+
+export interface BackfillDeps {
+  chains: readonly ChainConfig[];
+  config: AppConfig;
+  pool: DbPool;
+  signal?: AbortSignal;
+  /** Injectable so tests can drive a stubbed transport. */
+  makeClient?: (chain: ChainConfig) => RpcClient;
+}
+
+export type ChainOutcome =
+  | { chainId: string; status: 'complete'; lastHeight: number }
+  | { chainId: string; status: 'stopped'; lastHeight: number }
+  | { chainId: string; status: 'failed'; lastHeight: number; error: string };
+
+/**
+ * Backfills every chain concurrently.
+ *
+ * Chains are independent by design: a node that is down or slow stalls only
+ * its own task, and the others keep committing. Failures are captured per
+ * chain rather than thrown, so one bad node cannot abort the run.
+ */
+export async function runBackfill(deps: BackfillDeps): Promise<ChainOutcome[]> {
+  const ordered = [...deps.chains].sort((a, b) => a.backfillPriority - b.backfillPriority);
+
+  return Promise.all(
+    ordered.map(async (chain): Promise<ChainOutcome> => {
+      const client = (deps.makeClient ?? defaultClient(deps.config))(chain);
+      try {
+        return await backfillChain(chain, client, deps);
+      } catch (error) {
+        const lastHeight = (await readCursor(deps.pool, chain.id, 'backfill')) ?? chain.floorHeight;
+        const message = error instanceof Error ? error.message : String(error);
+        logger.error('chain backfill failed', { chain: chain.id, error: message });
+        return { chainId: chain.id, status: 'failed', lastHeight, error: message };
+      }
+    }),
+  );
+}
+
+function defaultClient(config: AppConfig) {
+  return (chain: ChainConfig): RpcClient =>
+    new RpcClient({
+      chainId: chain.id,
+      baseUrl: chain.rpcUrl,
+      concurrency: config.rpcConcurrency,
+      maxRetries: config.rpcMaxRetries,
+    });
+}
+
+export interface WalkOptions {
+  /** Status probes used to determine servable coverage. Backfill samples
+   *  several to detect a load-balanced endpoint; tailing repeats often enough
+   *  that one is enough. */
+  coverageSamples?: number;
+  /** Suppresses the start/complete pair, which is noise when polling. */
+  quiet?: boolean;
+}
+
+export async function backfillChain(
+  chain: ChainConfig,
+  client: RpcClient,
+  deps: BackfillDeps,
+  options: WalkOptions = {},
+): Promise<ChainOutcome> {
+  const coverage = await probeCoverage(client, options.coverageSamples ?? 5);
+
+  if (coverage.loadBalanced) {
+    // Depth is capped at the shallowest backend so no window can land on a
+    // node that has pruned it and return an empty result we would record as
+    // "no activity".
+    logger.warn('endpoint load-balanced across differing retention windows', {
+      chain: chain.id,
+      usableFloor: coverage.floor,
+    });
+  }
+
+  // The configured floor was measured earlier; the node has pruned past it by
+  // now, so the node's own answer wins.
+  const floor = Math.max(chain.floorHeight, coverage.floor);
+  const head = coverage.head;
+  const stopAt = deps.config.backfillStopHeight
+    ? Math.min(head, deps.config.backfillStopHeight)
+    : head;
+
+  let cursor = (await readCursor(deps.pool, chain.id, 'backfill')) ?? floor;
+  if (cursor < floor) cursor = floor;
+
+  // Persist the bounds so progress is computable from Postgres alone.
+  await writeProgress(deps.pool, chain.id, 'backfill', floor, head);
+
+  let window = deps.config.backfillWindow;
+
+  if (!options.quiet) {
+    logger.info('backfill starting', {
+      chain: chain.id,
+      cursor,
+      stopAt,
+      floor,
+      loadBalanced: coverage.loadBalanced,
+    });
+  }
+
+  while (cursor < stopAt) {
+    if (deps.signal?.aborted) {
+      logger.info('backfill stopped', { chain: chain.id, cursor });
+      return { chainId: chain.id, status: 'stopped', lastHeight: cursor };
+    }
+
+    const bounds: HeightWindow = { minHeight: cursor, maxHeight: Math.min(cursor + window, stopAt) };
+    const found = await ingestRange(chain, client, deps, bounds);
+
+    // Advanced unconditionally: any sub-range that could not be ingested has
+    // been recorded in ingest_gaps, so progress does not depend on every
+    // range being ingestable.
+    await writeCursor(deps.pool, chain.id, 'backfill', bounds.maxHeight);
+    await recordProgressSample(deps.pool, chain.id, bounds.maxHeight, head);
+
+    cursor = bounds.maxHeight;
+    window = nextWindow(window, found);
+
+    logger.info('window committed', {
+      chain: chain.id,
+      from: bounds.minHeight,
+      to: bounds.maxHeight,
+      txs: found,
+      nextWindow: window,
+      remaining: stopAt - cursor,
+    });
+  }
+
+  // Heartbeat. A chain that has caught up processes no windows and would
+  // otherwise show an ever-growing cursor age, making a healthy chain
+  // indistinguishable from a stalled one. The height is unchanged; only the
+  // timestamp moves, so this records "last checked" rather than "last
+  // advanced".
+  await writeCursor(deps.pool, chain.id, 'backfill', cursor);
+
+  if (!options.quiet) logger.info('backfill complete', { chain: chain.id, height: cursor });
+  return { chainId: chain.id, status: 'complete', lastHeight: cursor };
+}
+
+/** Smallest range worth isolating before giving up on it. */
+export const MIN_ISOLATION = 128;
+
+/**
+ * Ingests a range, narrowing on failure to contain the damage.
+ *
+ * Some ranges genuinely cannot be read: Osmosis's tx index does not cover the
+ * earliest blocks its store retains, and querying them crashes the node with a
+ * nil pointer dereference. Failing the whole chain over that would abandon 17
+ * million usable heights for the sake of 25 thousand broken ones.
+ *
+ * So a failing range is bisected until the unreadable part is isolated to
+ * within MIN_ISOLATION heights, and only that part is recorded as a gap. The
+ * readable remainder is ingested normally.
+ *
+ * Only source-side failures are contained this way. A database failure means
+ * the range was never written and would produce a spurious gap record, so it
+ * propagates and lets the supervisor retry the whole chain.
+ */
+async function ingestRange(
+  chain: ChainConfig,
+  client: RpcClient,
+  deps: BackfillDeps,
+  bounds: HeightWindow,
+): Promise<number> {
+  try {
+    return await processWindow(chain, client, deps, bounds);
+  } catch (error) {
+    if (!isSourceFailure(error)) throw error;
+
+    const span = bounds.maxHeight - bounds.minHeight;
+    const reason = error instanceof Error ? error.message : String(error);
+
+    if (span <= MIN_ISOLATION) {
+      await recordGap(deps.pool, chain.id, bounds.minHeight, bounds.maxHeight, reason);
+      logger.error('range unreadable, recorded as gap', {
+        chain: chain.id,
+        from: bounds.minHeight,
+        to: bounds.maxHeight,
+        reason,
+      });
+      return 0;
+    }
+
+    const mid = bounds.minHeight + Math.floor(span / 2);
+    logger.warn('range failed, bisecting to isolate', {
+      chain: chain.id,
+      from: bounds.minHeight,
+      to: bounds.maxHeight,
+      reason,
+    });
+
+    const lower = await ingestRange(chain, client, deps, { minHeight: bounds.minHeight, maxHeight: mid });
+    const upper = await ingestRange(chain, client, deps, { minHeight: mid, maxHeight: bounds.maxHeight });
+    return lower + upper;
+  }
+}
+
+/** True for failures originating at the RPC source rather than in our database. */
+function isSourceFailure(error: unknown): boolean {
+  return error instanceof RpcError || error instanceof CircuitOpenError;
+}
+
+/**
+ * Fetches, decodes, and commits one height window.
+ *
+ * Everything lands in a single transaction with the cursor advance, so a
+ * failure anywhere leaves the window undone rather than half-written.
+ */
+async function processWindow(
+  chain: ChainConfig,
+  client: RpcClient,
+  deps: BackfillDeps,
+  bounds: HeightWindow,
+): Promise<number> {
+  // A single transaction can match several action queries -- a relay bundling
+  // a receive and an acknowledgement matches both -- so results are keyed by
+  // hash before decoding.
+  const byHash = new Map<string, RpcTx>();
+  for (const action of Object.values(IBC_ACTIONS)) {
+    for (const tx of await txSearchAll(client, action, bounds)) {
+      byHash.set(tx.hash, tx);
+    }
+  }
+
+  const decoded = [...byHash.values()].map((tx) => decodeTx(chain.id, tx));
+  const rawLegs = decoded.flatMap((d) => d.legs);
+  const rawSends = decoded.flatMap((d) => d.sends);
+
+  const heights = [...rawLegs, ...rawSends].map((row) => row.height);
+  const times = heights.length > 0 ? await fetchBlockTimes(client, heights) : new Map<number, Date>();
+
+  const legs = attachTimes(rawLegs, times);
+  const sends = attachTimes(rawSends, times);
+
+  const dropped = rawLegs.length + rawSends.length - (legs.length + sends.length);
+  if (dropped > 0) {
+    logger.warn('rows dropped for missing block time', { chain: chain.id, dropped, ...bounds });
+  }
+
+  // The cursor advances even for a window with no IBC activity. Long quiet
+  // stretches are common, and skipping the commit for them would make a crash
+  // resume from the last *productive* window instead of the last examined one
+  // -- potentially millions of heights of rework.
+  await withTransaction(deps.pool, async (dbClient) => {
+    if (sends.length > 0) await insertSends(dbClient, sends);
+    if (legs.length > 0) {
+      const inserted = await insertLegs(dbClient, legs);
+      await bumpRollups(dbClient, inserted);
+    }
+    if (legs.length > 0 || sends.length > 0) {
+      await refreshChannelPeers(dbClient);
+      const keys: PacketKey[] = [...legs, ...sends];
+      await deriveTransfersForKeys(dbClient, keys);
+    }
+    await writeCursor(dbClient, chain.id, 'backfill', bounds.maxHeight);
+  });
+
+  return byHash.size;
+}
+
+/**
+ * Sizes the next window from the last one's yield.
+ *
+ * Sparse regions are crossed in large strides; dense ones are narrowed so a
+ * window's result set never grows deep enough for tx_search pagination to
+ * become the bottleneck.
+ */
+export function nextWindow(current: number, found: number): number {
+  if (found > NARROW_ABOVE) return Math.max(MIN_WINDOW, Math.floor(current / 2));
+  if (found < WIDEN_BELOW) return Math.min(MAX_WINDOW, current * 2);
+  return current;
+}

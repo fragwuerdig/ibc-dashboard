@@ -1,0 +1,117 @@
+# Backend stack: database, migrations, ingestion.
+#
+# The API service lands with the HTTP unit; until then this stack's job is to
+# bank history. Backfill state lives entirely in Postgres, so the indexer can
+# be stopped and restarted freely -- it resumes from its committed cursor.
+#
+#   cp .env.example .env   # then edit
+#   docker compose up -d
+#   docker compose logs -f indexer
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ibc
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ibc}
+      POSTGRES_DB: ibc
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ibc -d ibc']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+    # Not published by default. Uncomment to inspect the database from the
+    # host; it binds to loopback only.
+    # ports:
+    #   - '127.0.0.1:5432:5432'
+
+  # Runs to completion before either application service starts. Two services
+  # racing to migrate a fresh database is the failure this prevents.
+  migrate:
+    build:
+      context: ./server
+    command: ['node', 'dist/db/migrate.js']
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+
+  indexer:
+    build:
+      context: ./server
+    command: ['node', 'dist/main.js']
+    env_file:
+      - .env
+    environment:
+      ROLE: ingest
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    stop_grace_period: 30s
+
+  # Separate from the indexer so a multi-hour backfill saturating CPU and
+  # network cannot make the dashboard unresponsive, and so either can be
+  # restarted without the other.
+  api:
+    build:
+      context: ./server
+    command: ['node', 'dist/main.js']
+    env_file:
+      - .env
+    environment:
+      ROLE: api
+    ports:
+      # API_BIND_IP narrows this to one host interface -- 127.0.0.1 to reach it
+      # only from this host, an internal address to keep it off the public one.
+      - target: 8080
+        published: '${API_PORT:-8080}'
+        host_ip: '${API_BIND_IP:-0.0.0.0}'
+        protocol: tcp
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - '-e'
+        - "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  # The dashboard, plus the nginx that fronts the API on the same origin.
+  # This is the only port that needs publishing for normal use.
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+      args:
+        # Empty means the built assets call the API relatively, and nginx
+        # proxies it. Set this only to point the build at a different host.
+        VITE_API_URL: ${VITE_API_URL-}
+    ports:
+      - target: 80
+        published: '${WEB_PORT:-3000}'
+        host_ip: '${WEB_BIND_IP:-0.0.0.0}'
+        protocol: tcp
+    depends_on:
+      - api
+    healthcheck:
+      test: ['CMD', 'wget', '--spider', '-q', 'http://127.0.0.1/']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+
+volumes:
+  pgdata:
