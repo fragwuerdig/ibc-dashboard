@@ -3,7 +3,7 @@ import type { ChainConfig } from '../../src/config/chains.js';
 import { loadConfig } from '../../src/config/env.js';
 import { readCursor } from '../../src/db/cursors.js';
 import type { DbPool } from '../../src/db/pool.js';
-import { backfillChain, nextWindow, runBackfill } from '../../src/ingest/orchestrator.js';
+import { backfillChain, MIN_ISOLATION, nextWindow, runBackfill } from '../../src/ingest/orchestrator.js';
 import { RpcClient } from '../../src/rpc/client.js';
 import { setupDb, truncateAll, TEST_DATABASE_URL } from '../db/helpers.js';
 
@@ -223,6 +223,88 @@ describe('backfillChain', () => {
       chains: [], config, pool, signal: controller.signal,
     });
     expect(outcome.status).toBe('stopped');
+  });
+});
+
+/**
+ * Bisection and gap recording, pinned before the walk was extracted.
+ *
+ * These are the subtlest paths in the ingester: a range that cannot be read
+ * must be narrowed until the unreadable part is isolated, and only that part
+ * recorded, so one broken sub-range does not cost the readable remainder.
+ */
+describe('unreadable ranges', () => {
+  /** Fails tx_search for heights inside [from, to), answers normally elsewhere. */
+  function brokenRangeClient(id: string, state: NodeState, from: number, to: number): RpcClient {
+    const fetchImpl = async (input: unknown): Promise<Response> => {
+      const url = new URL(String(input));
+      if (url.pathname === '/tx_search') {
+        const query = url.searchParams.get('query') ?? '';
+        const min = Number(/tx\.height >= (\d+)/.exec(query)?.[1] ?? 0);
+        const max = Number(/tx\.height < (\d+)/.exec(query)?.[1] ?? 0);
+        if (min < to && max > from) {
+          return new Response('nil pointer dereference', { status: 500 });
+        }
+        return json({ total_count: '0', txs: [] });
+      }
+      if (url.pathname === '/status') {
+        return json({
+          node_info: { network: id },
+          sync_info: {
+            earliest_block_height: String(state.earliest),
+            latest_block_height: String(state.latest),
+            earliest_block_time: '2026-01-01T00:00:00Z',
+            latest_block_time: '2026-08-01T00:00:00Z',
+          },
+        });
+      }
+      return new Response('not found', { status: 404 });
+    };
+
+    return new RpcClient({
+      chainId: id,
+      baseUrl: 'https://node.test',
+      concurrency: 4,
+      maxRetries: 0,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      sleepImpl: async () => undefined,
+    });
+  }
+
+  async function gaps(chainId: string) {
+    const { rows } = await pool.query<{ from_height: string; to_height: string }>(
+      'SELECT from_height, to_height FROM ingest_gaps WHERE chain_id = $1 ORDER BY from_height',
+      [chainId],
+    );
+    return rows.map((r) => [Number(r.from_height), Number(r.to_height)]);
+  }
+
+  it('isolates an unreadable sub-range instead of failing the whole chain', async () => {
+    const client = brokenRangeClient('columbus-5', { earliest: 1000, latest: 2000 }, 1500, 1510);
+    const outcome = await backfillChain(chain('columbus-5', 1000), client, { chains: [], config, pool });
+
+    expect(outcome.status).toBe('complete');
+    const recorded = await gaps('columbus-5');
+    expect(recorded.length).toBeGreaterThan(0);
+
+    // Only the broken part is given up on, not the whole 1000-height window.
+    const spanned = recorded.reduce((sum, [from, to]) => sum + (to - from), 0);
+    expect(spanned).toBeLessThanOrEqual(MIN_ISOLATION * 2);
+    expect(recorded.every(([from, to]) => from <= 1510 && to >= 1500)).toBe(true);
+  });
+
+  it('advances the cursor past an unreadable range rather than stalling on it', async () => {
+    const client = brokenRangeClient('osmosis-1', { earliest: 1000, latest: 2000 }, 1500, 1510);
+    await backfillChain(chain('osmosis-1', 1000), client, { chains: [], config, pool });
+
+    expect(await readCursor(pool, 'osmosis-1', 'backfill')).toBe(2000);
+  });
+
+  it('records no gap when every range reads cleanly', async () => {
+    const client = stubClient('noble-1', { earliest: 1000, latest: 1200 });
+    await backfillChain(chain('noble-1', 1000), client, { chains: [], config, pool });
+
+    expect(await gaps('noble-1')).toEqual([]);
   });
 });
 
