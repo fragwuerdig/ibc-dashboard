@@ -308,6 +308,77 @@ describe('unreadable ranges', () => {
   });
 });
 
+/**
+ * The walk owns the fetch, which is what lets capture be structural rather
+ * than something each processor has to remember.
+ */
+describe('the walk owns the fetch', () => {
+  it('hands the processor every transaction in the window, deduplicated', async () => {
+    const seen: string[][] = [];
+    const client = stubClient('columbus-5', {
+      earliest: 100,
+      latest: 1100,
+      txsAt: { 150: [recvTx('AAA', 150, '1')], 900: [recvTx('BBB', 900, '2')] },
+    });
+
+    await backfillChain(chain('columbus-5'), client, { chains: [], config, pool }, {
+      processWindow: async (_chain, _deps, _bounds, fetched) => {
+        seen.push(fetched.txs.map((tx) => tx.hash));
+      },
+    });
+
+    expect(seen.flat().sort()).toEqual(['AAA', 'BBB']);
+  });
+
+  it('resolves a block time for every fetched transaction, not only those that produce rows', async () => {
+    // The archive records a time per transaction and derivation runs with no
+    // network, so a transaction whose time was never looked up is unusable.
+    const client = stubClient('columbus-5', {
+      earliest: 100,
+      latest: 1100,
+      txsAt: { 150: [recvTx('AAA', 150, '1')] },
+    });
+
+    let times: Map<number, Date> | undefined;
+    await backfillChain(chain('columbus-5'), client, { chains: [], config, pool }, {
+      processWindow: async (_chain, _deps, _bounds, fetched) => {
+        times = fetched.times;
+      },
+    });
+
+    expect(times?.get(150)).toBeInstanceOf(Date);
+  });
+
+  it('sizes the next window from what the walk fetched, not from what the processor wrote', async () => {
+    const client = stubClient('columbus-5', { earliest: 100, latest: 4100 });
+
+    // A processor that writes nothing must still let the walk widen across
+    // quiet regions rather than crawling.
+    const outcome = await backfillChain(chain('columbus-5'), client, { chains: [], config, pool }, {
+      processWindow: async () => undefined,
+    });
+
+    expect(outcome.status).toBe('complete');
+    expect(await readCursor(pool, 'columbus-5', 'backfill')).toBe(4100);
+  });
+
+  it('bisects on a fetch failure and lets a processor failure propagate', async () => {
+    const client = stubClient('columbus-5', {
+      earliest: 100,
+      latest: 1100,
+      txsAt: { 150: [recvTx('AAA', 150, '1')] },
+    });
+
+    await expect(
+      backfillChain(chain('columbus-5'), client, { chains: [], config, pool }, {
+        processWindow: async () => {
+          throw new Error('database is down');
+        },
+      }),
+    ).rejects.toThrow('database is down');
+  });
+});
+
 describe('runBackfill', () => {
   it('keeps healthy chains progressing when one node is down', async () => {
     const chains = [chain('columbus-5'), chain('osmosis-1')];

@@ -7,8 +7,6 @@ import { withTransaction } from '../db/pool.js';
 import { bumpFeeRollups } from '../db/rollups.js';
 import { logger } from '../log.js';
 import { RpcClient } from '../rpc/client.js';
-import { IBC_ACTIONS, fetchBlockTimes, txSearchAll } from '../rpc/queries.js';
-import type { RpcTx } from '../rpc/schemas.js';
 import { walkChain, type BackfillDeps, type ChainOutcome, type WindowProcessor } from './orchestrator.js';
 
 /**
@@ -25,18 +23,11 @@ import { walkChain, type BackfillDeps, type ChainOutcome, type WindowProcessor }
  */
 export const processFeeWindow: WindowProcessor = async function processFeeWindow(
   chain,
-  client,
   deps,
   bounds,
+  fetched,
 ) {
-  const byHash = new Map<string, RpcTx>();
-  for (const action of Object.values(IBC_ACTIONS)) {
-    for (const tx of await txSearchAll(client, action, bounds)) {
-      byHash.set(tx.hash, tx);
-    }
-  }
-
-  const rawFees = [...byHash.values()].flatMap((tx) => {
+  const rawFees = fetched.txs.flatMap((tx) => {
     const fee = decodeTx(chain.id, tx).fee;
     return fee ? [fee] : [];
   });
@@ -45,11 +36,10 @@ export const processFeeWindow: WindowProcessor = async function processFeeWindow
     await withTransaction(deps.pool, (dbClient) =>
       writeCursor(dbClient, chain.id, 'fees', bounds.maxHeight),
     );
-    return byHash.size;
+    return;
   }
 
-  const times = await fetchBlockTimes(client, rawFees.map((fee) => fee.height));
-  const fees = attachTimes(rawFees, times);
+  const fees = attachTimes(rawFees, fetched.times);
 
   const dropped = rawFees.length - fees.length;
   if (dropped > 0) {
@@ -62,8 +52,6 @@ export const processFeeWindow: WindowProcessor = async function processFeeWindow
     }
     await writeCursor(dbClient, chain.id, 'fees', bounds.maxHeight);
   });
-
-  return byHash.size;
 };
 
 /**

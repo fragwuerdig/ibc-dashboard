@@ -91,19 +91,26 @@ function defaultClient(config: AppConfig) {
     });
 }
 
+/** One window's transactions, deduplicated, with the block time of every
+ *  height they landed in. */
+export interface FetchedWindow {
+  txs: RpcTx[];
+  times: Map<number, Date>;
+}
+
 /**
- * What a walk does with one height window.
+ * What a walk does with one height window, after the walk has fetched it.
  *
- * The walk itself -- coverage, cursor, sizing, bisection, gaps -- is identical
- * for every phase; only this differs. Returns the number of transactions seen,
- * which is what sizes the next window.
+ * Processors take no client. The walk owns the only path transactions enter
+ * the system by, which is what lets it archive everything it fetches without
+ * depending on each processor remembering to.
  */
 export type WindowProcessor = (
   chain: ChainConfig,
-  client: RpcClient,
   deps: BackfillDeps,
   bounds: HeightWindow,
-) => Promise<number>;
+  fetched: FetchedWindow,
+) => Promise<void>;
 
 export interface WalkOptions {
   /** Status probes used to determine servable coverage. Backfill samples
@@ -266,7 +273,11 @@ async function ingestRange(
   processWindow: WindowProcessor,
 ): Promise<number> {
   try {
-    return await processWindow(chain, client, deps, bounds);
+    // Fetch failures are source failures by construction and bisect below;
+    // anything the processor throws is a database failure and propagates.
+    const fetched = await fetchWindow(chain, client, bounds);
+    await processWindow(chain, deps, bounds, fetched);
+    return fetched.txs.length;
   } catch (error) {
     if (!isSourceFailure(error)) throw error;
 
@@ -304,20 +315,21 @@ function isSourceFailure(error: unknown): boolean {
 }
 
 /**
- * Fetches, decodes, and commits one height window.
+ * Fetches one height window: every IBC transaction in it, plus the block time
+ * of every height they landed in.
  *
- * Everything lands in a single transaction with the cursor advance, so a
- * failure anywhere leaves the window undone rather than half-written.
+ * Times are resolved for all fetched transactions rather than only those that
+ * produce rows, because the archive records a time per transaction and
+ * derivation runs with no network to look one up later.
  */
-export const processLegWindow: WindowProcessor = async function processLegWindow(
+async function fetchWindow(
   chain: ChainConfig,
   client: RpcClient,
-  deps: BackfillDeps,
   bounds: HeightWindow,
-): Promise<number> {
+): Promise<FetchedWindow> {
   // A single transaction can match several action queries -- a relay bundling
   // a receive and an acknowledgement matches both -- so results are keyed by
-  // hash before decoding.
+  // hash before anything else sees them.
   const byHash = new Map<string, RpcTx>();
   for (const action of Object.values(IBC_ACTIONS)) {
     for (const tx of await txSearchAll(client, action, bounds)) {
@@ -325,14 +337,34 @@ export const processLegWindow: WindowProcessor = async function processLegWindow
     }
   }
 
-  const decoded = [...byHash.values()].map((tx) => decodeTx(chain.id, tx));
+  const txs = [...byHash.values()];
+  const times =
+    txs.length > 0
+      ? await fetchBlockTimes(client, txs.map((tx) => Number(tx.height)))
+      : new Map<number, Date>();
+
+  logger.debug('window fetched', { chain: chain.id, txs: txs.length, ...bounds });
+  return { txs, times };
+}
+
+/**
+ * Decodes and commits one fetched window into legs, sends, and fees.
+ *
+ * Everything lands in a single transaction with the cursor advance, so a
+ * failure anywhere leaves the window undone rather than half-written.
+ */
+export const processLegWindow: WindowProcessor = async function processLegWindow(
+  chain: ChainConfig,
+  deps: BackfillDeps,
+  bounds: HeightWindow,
+  fetched: FetchedWindow,
+): Promise<void> {
+  const decoded = fetched.txs.map((tx) => decodeTx(chain.id, tx));
   const rawLegs = decoded.flatMap((d) => d.legs);
   const rawSends = decoded.flatMap((d) => d.sends);
   const rawFees = decoded.flatMap((d) => (d.fee ? [d.fee] : []));
 
-  const heights = [...rawLegs, ...rawSends, ...rawFees].map((row) => row.height);
-  const times = heights.length > 0 ? await fetchBlockTimes(client, heights) : new Map<number, Date>();
-
+  const { times } = fetched;
   const legs = attachTimes(rawLegs, times);
   const sends = attachTimes(rawSends, times);
   const fees = attachTimes(rawFees, times);
@@ -365,8 +397,6 @@ export const processLegWindow: WindowProcessor = async function processLegWindow
     // claims to cover. Hardcoded because this processor is the backfill phase.
     await writeCursor(dbClient, chain.id, 'backfill', bounds.maxHeight);
   });
-
-  return byHash.size;
 };
 
 /**
