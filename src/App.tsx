@@ -14,7 +14,7 @@ function App() {
           <IndexStatusProvider>
             <div className="flex min-h-svh flex-col">
               <AppHeader />
-              <div className="flex flex-1 flex-col items-center justify-center width-full lg:pl-64 lg:pr-64 pl-2 pr-2">
+              <div className="flex flex-1 flex-col items-center justify-start w-full pb-30 lg:pl-64 lg:pr-64 pl-2 pr-2">
                 <AppContent />
               </div>
               <Footer />

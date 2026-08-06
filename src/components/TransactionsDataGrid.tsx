@@ -98,7 +98,7 @@ export default function TransactionsDataGrid() {
   }
 
   return (
-    <div className="min-h-screen w-full">
+    <div className="w-full">
       <Card className="shadow-md transition-colors">
         <CardHeader className="pb-4 border-b">
           <CardTitle className="text-xl font-semibold flex justify-between items-center">
