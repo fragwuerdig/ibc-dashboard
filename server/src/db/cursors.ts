@@ -3,11 +3,15 @@ import type { DbClient, DbPool } from './pool.js';
 /**
  * Ingestion phases, each with its own independent cursor.
  *
+ * `capture` walks a chain and archives what it fetches; `derive` reads that
+ * archive and rebuilds the tables Postgres serves. They advance separately,
+ * which is why a chain can be fully captured while its cache is still
+ * building -- and why the status page reports them as two components.
+ *
  * `fees` walks the same history as `backfill` but writes only transaction
- * fees, so it can be started, paused, and resumed without disturbing leg
- * ingestion or replaying correlation.
+ * fees. Both it and `backfill` are superseded by the pair above.
  */
-export type CursorPhase = 'backfill' | 'tail' | 'fees';
+export type CursorPhase = 'backfill' | 'tail' | 'fees' | 'capture' | 'derive';
 
 /**
  * Ingestion progress. Written inside the same transaction as a window's rows,

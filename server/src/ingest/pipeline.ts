@@ -1,8 +1,8 @@
 import type { ChainConfig } from '../config/chains.js';
 import { logger } from '../log.js';
 import { RpcClient } from '../rpc/client.js';
-import { backfillChain, type BackfillDeps } from './orchestrator.js';
-import { readCursor } from '../db/cursors.js';
+import { walkChain, processLegWindow, type BackfillDeps, type WindowProcessor } from './orchestrator.js';
+import { readCursor, type CursorPhase } from '../db/cursors.js';
 
 /**
  * Per-chain ingestion, supervised.
@@ -44,13 +44,40 @@ export function restartDelayMs(consecutiveFailures: number): number {
   return Math.min(RESTART_MAX_MS, RESTART_BASE_MS * 2 ** Math.max(0, consecutiveFailures - 1));
 }
 
-export async function runIngestion(deps: PipelineDeps): Promise<void> {
-  logger.info('ingestion starting', { chains: deps.chains.map((c) => c.id) });
-  await Promise.all(deps.chains.map((chain) => superviseChain(chain, deps)));
-  logger.info('ingestion stopped');
+/**
+ * One pass over every chain's history, then over its head.
+ *
+ * Capture and derivation are the same shape -- walk to head, then follow it --
+ * differing only in what a window does. Naming that shape keeps supervision,
+ * backoff, and tailing in one place rather than once per job.
+ */
+export interface IngestJob {
+  name: string;
+  phase: CursorPhase;
+  processWindow: WindowProcessor;
+  /** Runs once before any chain starts. Fails the job rather than a window. */
+  preflight?: (deps: PipelineDeps) => Promise<void>;
 }
 
-async function superviseChain(chain: ChainConfig, deps: PipelineDeps): Promise<void> {
+export const LEG_JOB: IngestJob = {
+  name: 'ingestion',
+  phase: 'backfill',
+  processWindow: processLegWindow,
+};
+
+export async function runIngestion(deps: PipelineDeps): Promise<void> {
+  await runJob(LEG_JOB, deps);
+}
+
+export async function runJob(job: IngestJob, deps: PipelineDeps): Promise<void> {
+  if (job.preflight) await job.preflight(deps);
+
+  logger.info('job starting', { job: job.name, chains: deps.chains.map((c) => c.id) });
+  await Promise.all(deps.chains.map((chain) => superviseChain(job, chain, deps)));
+  logger.info('job stopped', { job: job.name });
+}
+
+async function superviseChain(job: IngestJob, chain: ChainConfig, deps: PipelineDeps): Promise<void> {
   const sleep = deps.sleepImpl ?? defaultSleep;
   let failures = 0;
 
@@ -58,15 +85,16 @@ async function superviseChain(chain: ChainConfig, deps: PipelineDeps): Promise<v
     if (deps.signal?.aborted) return;
 
     try {
-      await runChain(chain, deps);
+      await runChain(job, chain, deps);
       if (deps.signal?.aborted) return;
       // A clean return means tailing ended without the shutdown signal, which
       // should not happen; restart rather than leave the chain unfollowed.
       failures = 0;
-      logger.warn('chain pipeline ended unexpectedly, restarting', { chain: chain.id });
+      logger.warn('chain pipeline ended unexpectedly, restarting', { job: job.name, chain: chain.id });
     } catch (error) {
       failures += 1;
       logger.error('chain pipeline failed, will retry', {
+        job: job.name,
         chain: chain.id,
         failures,
         error: error instanceof Error ? error.message : String(error),
@@ -78,28 +106,29 @@ async function superviseChain(chain: ChainConfig, deps: PipelineDeps): Promise<v
   }
 }
 
-/** Backfill to head, then follow it. Both are the same walk. */
-async function runChain(chain: ChainConfig, deps: PipelineDeps): Promise<void> {
+/** Walk to head, then follow it. Both are the same walk. */
+async function runChain(job: IngestJob, chain: ChainConfig, deps: PipelineDeps): Promise<void> {
   const client = (deps.makeClient ?? defaultClient(deps))(chain);
+  const walk = { phase: job.phase, processWindow: job.processWindow };
 
-  const outcome = await backfillChain(chain, client, deps);
+  const outcome = await walkChain(chain, client, deps, walk);
   if (outcome.status !== 'complete') return;
 
   const interval = pollIntervalMs(chain);
   const sleep = deps.sleepImpl ?? defaultSleep;
-  logger.info('tailing chain', { chain: chain.id, intervalMs: interval });
+  logger.info('tailing chain', { job: job.name, chain: chain.id, intervalMs: interval });
 
   for (let poll = 0; deps.maxTailPolls === undefined || poll < deps.maxTailPolls; poll++) {
     if (deps.signal?.aborted) return;
     await sleep(interval);
     if (deps.signal?.aborted) return;
 
-    const before = await readCursor(deps.pool, chain.id, 'backfill');
-    await backfillChain(chain, client, deps, { coverageSamples: 1, quiet: true });
-    const after = await readCursor(deps.pool, chain.id, 'backfill');
+    const before = await readCursor(deps.pool, chain.id, job.phase);
+    await walkChain(chain, client, deps, { ...walk, coverageSamples: 1, quiet: true });
+    const after = await readCursor(deps.pool, chain.id, job.phase);
 
     if (after !== null && after !== before) {
-      logger.info('tail advanced', { chain: chain.id, from: before, to: after });
+      logger.info('tail advanced', { job: job.name, chain: chain.id, from: before, to: after });
     }
   }
 }
