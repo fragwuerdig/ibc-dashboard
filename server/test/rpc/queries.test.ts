@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { RpcClient } from '../../src/rpc/client.js';
 import {
+  blockTimeSpans,
   IBC_ACTIONS,
   MAX_HEADER_SPAN,
   buildTxSearchQuery,
@@ -181,5 +182,126 @@ describe('probeCoverage', () => {
     const fetchImpl = vi.fn(async () => jsonResponse(status(100, 5000)));
     await probeCoverage(client(fetchImpl as unknown as typeof fetch), 5);
     expect(fetchImpl).toHaveBeenCalledTimes(5);
+  });
+});
+
+/**
+ * Serialising these left the client's concurrency limit unused and made a
+ * window cost one round trip per page and per height span -- hundreds of them
+ * on a busy chain, which is what dominated catch-up time.
+ */
+describe('windows are fetched in parallel', () => {
+  function countingClient(handler: (url: URL) => unknown, concurrency = 4) {
+    let inFlight = 0;
+    let peak = 0;
+    const client = new RpcClient({
+      chainId: 'test',
+      baseUrl: 'https://node.test',
+      concurrency,
+      maxRetries: 0,
+      fetchImpl: (async (input: unknown) => {
+        inFlight += 1;
+        peak = Math.max(peak, inFlight);
+        await new Promise((r) => setTimeout(r, 5));
+        inFlight -= 1;
+        return new Response(
+          JSON.stringify({ jsonrpc: '2.0', id: -1, result: handler(new URL(String(input))) }),
+          { status: 200 },
+        );
+      }) as unknown as typeof fetch,
+      sleepImpl: async () => undefined,
+    });
+    return { client, peak: () => peak };
+  }
+
+  it('fetches later pages of one action together', async () => {
+    const { client, peak } = countingClient((url) => {
+      const page = Number(url.searchParams.get('page'));
+      return {
+        total_count: '450',
+        txs: Array.from({ length: page < 5 ? 100 : 50 }, (_, i) => ({
+          hash: `P${page}-${i}`,
+          height: '100',
+          tx_result: { code: 0, events: [] },
+        })),
+      };
+    });
+
+    const txs = await txSearchAll(client, 'action', { minHeight: 0, maxHeight: 10 });
+    expect(txs).toHaveLength(450);
+    expect(peak()).toBeGreaterThan(1);
+  });
+
+  it('keeps pages in the order the node reported them', async () => {
+    const { client } = countingClient((url) => {
+      const page = Number(url.searchParams.get('page'));
+      return {
+        total_count: '300',
+        txs: [{ hash: `page-${page}`, height: '100', tx_result: { code: 0, events: [] } }],
+      };
+    });
+
+    const txs = await txSearchAll(client, 'action', { minHeight: 0, maxHeight: 10 });
+    expect(txs.map((t) => t.hash)).toEqual(['page-1', 'page-2', 'page-3']);
+  });
+
+  it('fetches height spans together', async () => {
+    const { client, peak } = countingClient((url) => {
+      const min = Number(url.searchParams.get('minHeight'));
+      const max = Number(url.searchParams.get('maxHeight'));
+      return {
+        last_height: String(max),
+        block_metas: Array.from({ length: max - min + 1 }, (_, i) => ({
+          header: { height: String(min + i), time: '2026-07-01T12:00:00Z' },
+        })),
+      };
+    });
+
+    // Scattered heights, as a busy chain produces: many spans, few heights each.
+    const heights = Array.from({ length: 40 }, (_, i) => 1000 + i * 50);
+    const times = await fetchBlockTimes(client, heights);
+
+    expect(times.size).toBeGreaterThanOrEqual(40);
+    for (const h of heights) expect(times.get(h)).toBeInstanceOf(Date);
+    expect(peak()).toBeGreaterThan(1);
+  });
+
+  it('never exceeds the configured concurrency', async () => {
+    const { client, peak } = countingClient(
+      (url) => ({
+        last_height: url.searchParams.get('maxHeight'),
+        block_metas: [{ header: { height: url.searchParams.get('minHeight'), time: '2026-07-01T12:00:00Z' } }],
+      }),
+      2,
+    );
+
+    await fetchBlockTimes(client, Array.from({ length: 30 }, (_, i) => 1000 + i * 50));
+    expect(peak()).toBeLessThanOrEqual(2);
+  });
+});
+
+describe('blockTimeSpans', () => {
+  it('covers every height', () => {
+    const heights = [100, 105, 130, 900];
+    const spans = blockTimeSpans(heights);
+    for (const h of heights) {
+      expect(spans.some((span) => h >= span.minHeight && h <= span.maxHeight)).toBe(true);
+    }
+  });
+
+  it('packs heights within one span rather than one call each', () => {
+    expect(blockTimeSpans([100, 101, 102, 103])).toEqual([{ minHeight: 100, maxHeight: 103 }]);
+  });
+
+  it('splits once a height falls outside the span width', () => {
+    expect(blockTimeSpans([100, 130])).toHaveLength(2);
+  });
+
+  it('deduplicates repeated heights', () => {
+    expect(blockTimeSpans([100, 100, 100])).toEqual([{ minHeight: 100, maxHeight: 100 }]);
+  });
+
+  it('returns nothing for no heights', () => {
+    expect(blockTimeSpans([])).toEqual([]);
   });
 });

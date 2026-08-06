@@ -119,21 +119,52 @@ export async function txSearchPage(
   return { txs: result.txs, totalCount: Number(result.total_count) };
 }
 
-/** Pages through every transaction matching one action in one window. */
+/**
+ * Pages through every transaction matching one action in one window.
+ *
+ * The first page reports the total, so every remaining page is known up front
+ * and fetched together. The client's semaphore bounds how many actually run at
+ * once; issuing them one at a time instead left that limit unused and made a
+ * window cost one full round trip per page.
+ */
 export async function txSearchAll(
   client: RpcClient,
   action: string,
   window: HeightWindow,
 ): Promise<RpcTx[]> {
   const first = await txSearchPage(client, action, window, 1);
-  const collected = [...first.txs];
   const pages = Math.ceil(first.totalCount / MAX_PER_PAGE);
+  if (pages <= 1) return first.txs;
 
-  for (let page = 2; page <= pages; page++) {
-    const next = await txSearchPage(client, action, window, page);
-    collected.push(...next.txs);
+  const rest = await Promise.all(
+    Array.from({ length: pages - 1 }, (_, i) => txSearchPage(client, action, window, i + 2)),
+  );
+
+  // Assembled by page index rather than completion order, so results stay in
+  // the order the node reported them.
+  return [first, ...rest].flatMap((page) => page.txs);
+}
+
+/** Groups sorted heights into the fewest 20-block spans that cover them. */
+export function blockTimeSpans(heights: readonly number[]): HeightWindow[] {
+  const sorted = [...new Set(heights)].sort((a, b) => a - b);
+  const spans: HeightWindow[] = [];
+
+  let index = 0;
+  while (index < sorted.length) {
+    const start = sorted[index]!;
+    // Take every height that fits within one 20-block span.
+    let end = start;
+    let count = 1;
+    while (index + count < sorted.length && sorted[index + count]! - start < MAX_HEADER_SPAN) {
+      end = sorted[index + count]!;
+      count += 1;
+    }
+    spans.push({ minHeight: start, maxHeight: end });
+    index += count;
   }
-  return collected;
+
+  return spans;
 }
 
 /**
@@ -141,7 +172,13 @@ export async function txSearchAll(
  *
  * tx_search results carry height but no time, and fetching a block per
  * transaction would dominate backfill. /blockchain returns 20 headers per
- * call, so contiguous runs of needed heights are requested in spans.
+ * call, so needed heights are requested in spans.
+ *
+ * Spans are fetched together rather than one after another. This is the
+ * dominant cost of a window on a busy chain: a 5000-block Osmosis window
+ * touches some seven hundred distinct heights, which scatter into hundreds of
+ * spans, and serialising them spent hundreds of round trips per window while
+ * the client's concurrency limit sat idle.
  */
 export async function fetchBlockTimes(
   client: RpcClient,
@@ -150,32 +187,20 @@ export async function fetchBlockTimes(
   const times = new Map<number, Date>();
   if (heights.length === 0) return times;
 
-  const sorted = [...new Set(heights)].sort((a, b) => a - b);
+  const results = await Promise.all(
+    blockTimeSpans(heights).map((span) =>
+      client.call(
+        '/blockchain',
+        { minHeight: String(span.minHeight), maxHeight: String(span.maxHeight) },
+        blockchainSchema,
+      ),
+    ),
+  );
 
-  let index = 0;
-  while (index < sorted.length) {
-    const start = sorted[index]!;
-    // Take every height that fits within one 20-block span.
-    let end = start;
-    let count = 1;
-    while (
-      index + count < sorted.length &&
-      sorted[index + count]! - start < MAX_HEADER_SPAN
-    ) {
-      end = sorted[index + count]!;
-      count += 1;
-    }
-
-    const result = await client.call(
-      '/blockchain',
-      { minHeight: String(start), maxHeight: String(end) },
-      blockchainSchema,
-    );
+  for (const result of results) {
     for (const meta of result.block_metas) {
       times.set(Number(meta.header.height), new Date(meta.header.time));
     }
-
-    index += count;
   }
 
   return times;

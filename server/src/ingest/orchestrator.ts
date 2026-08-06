@@ -280,8 +280,16 @@ async function fetchWindow(
   client: RpcClient,
   bounds: HeightWindow,
 ): Promise<FetchedWindow> {
-  // A single transaction can match several action queries -- a relay bundling
-  // a receive and an acknowledgement matches both -- so results are keyed by
+  // Deliberately one action at a time. Issuing them together makes an
+  // unreadable range fail five ways at once, which trips the circuit breaker;
+  // bisection then retries into an open circuit, cannot isolate the broken
+  // sub-range, and records a gap far larger than the damage with "circuit
+  // open" as the reason instead of what the node actually said. The parallel
+  // win is in block times anyway -- hundreds of calls per window against a
+  // dozen here.
+  //
+  // A single transaction can match several actions -- a relay bundling a
+  // receive and an acknowledgement matches both -- so results are keyed by
   // hash before anything else sees them.
   const byHash = new Map<string, RpcTx>();
   for (const action of Object.values(IBC_ACTIONS)) {
