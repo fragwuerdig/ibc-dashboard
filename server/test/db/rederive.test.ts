@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { readCursor, writeCursor } from '../../src/db/cursors.js';
+import { recordProgressSample } from '../../src/db/progress.js';
 import { parseArgs, resetDerive } from '../../src/db/rederive.js';
 import type { DbPool } from '../../src/db/pool.js';
 import { setupDb, truncateAll } from './helpers.js';
@@ -64,6 +65,28 @@ describe('resetDerive', () => {
     expect(results.map((r) => r.chainId)).toEqual(['columbus-5', 'osmosis-1']);
     expect(await readCursor(pool, 'columbus-5', 'derive')).toBeNull();
     expect(await readCursor(pool, 'osmosis-1', 'derive')).toBeNull();
+  });
+
+  it('discards the throughput samples of the run it replaces', async () => {
+    // /status estimates throughput from how fast a component's gap is closing.
+    // Samples taken before a reset describe a cursor that was nearly caught up;
+    // left in place, the window reads as a gap that suddenly exploded, and a
+    // replay making fast progress reports itself as falling behind.
+    await recordProgressSample(pool, 'columbus-5', 'derive', 25_000_000, 25_000_100);
+    await recordProgressSample(pool, 'columbus-5', 'capture', 25_000_100, 25_000_100);
+    await recordProgressSample(pool, 'osmosis-1', 'derive', 31_000_000, 31_000_050);
+
+    await resetDerive(pool, ['columbus-5']);
+
+    const { rows } = await pool.query<{ chain_id: string; component: string }>(
+      'SELECT chain_id, component FROM progress_samples ORDER BY chain_id, component',
+    );
+    // Only this chain's derive series goes. Capture is untouched, and so is
+    // every other chain.
+    expect(rows).toEqual([
+      { chain_id: 'columbus-5', component: 'capture' },
+      { chain_id: 'osmosis-1', component: 'derive' },
+    ]);
   });
 
   it('reports a chain that had not started deriving', async () => {

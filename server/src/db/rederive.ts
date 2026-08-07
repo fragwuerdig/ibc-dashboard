@@ -51,6 +51,19 @@ export async function resetDerive(
       // would stop, waiting for capture to fill a hole that does not exist.
       await resetCursor(client, chainId, 'derive');
       if (fromHeight !== undefined) await writeCursor(client, chainId, 'derive', fromHeight);
+
+      // The throughput estimate on /status is the rate at which a component's
+      // gap to its target is closing, measured across a window of samples. That
+      // arithmetic assumes a cursor only moves forward. Sending it backwards
+      // leaves samples describing a run that no longer exists, and the window
+      // then reads "gap was nearly zero, gap is now millions" -- a replay
+      // making excellent progress reports itself as falling behind until the
+      // old samples age out. They describe the previous run, so they go with it.
+      await client.query(
+        `DELETE FROM progress_samples WHERE chain_id = $1 AND component = 'derive'`,
+        [chainId],
+      );
+
       return { chainId, previousHeight, fromHeight: fromHeight ?? null };
     });
 
