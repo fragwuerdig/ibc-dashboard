@@ -46,14 +46,23 @@ Every table Postgres serves is derived from the archive, so a field nobody
 thought to extract earlier is recovered by replaying it — no chain is
 re-crawled, and nothing depends on retention that has since moved on.
 
-Delete the chain's `derive` cursor and let the derive loop walk the archive
-again:
+Ask for a replay with the `rederive` command. In the Compose stack it runs as a
+one-off against the same image the indexer uses:
 
-    DELETE FROM chain_cursors WHERE chain_id = 'columbus-5' AND phase = 'derive';
+    docker compose run --rm indexer node dist/db/rederive.js columbus-5
+    docker compose run --rm indexer node dist/db/rederive.js --all
+    docker compose run --rm indexer node dist/db/rederive.js columbus-5 --from 25000000
 
-(`resetCursor` in `src/db/cursors.ts` is the same statement from code. Note the
-cursor cannot be *rewound* by writing a lower height — `writeCursor` advances
-with `GREATEST` — which is why the row is deleted.)
+`--from` skips history you do not need rebuilt, which is usually what you want:
+recovering a newly extracted field for the last month costs a fraction of a full
+replay.
+
+No restart is needed. The derive loop re-reads its cursor every poll, so a
+running indexer starts the replay within a few seconds.
+
+Only the derive cursor moves. The command cannot express a capture reset,
+because sending capture back would ask nodes for history they have pruned —
+unrecoverable rather than merely slow.
 
 Replaying is safe rather than merely tolerable: every write on the derive path
 conflicts instead of duplicating, and rollups only move for rows that were
