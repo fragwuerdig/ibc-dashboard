@@ -50,3 +50,44 @@ export function parseRelayers(value: string | null): string[] | null {
 export function parseChain(value: string | null): string | null {
   return value === null || value === '' ? null : value;
 }
+
+/**
+ * A parameter the request cannot be answered without.
+ *
+ * The paged endpoints treat everything as optional -- an absent filter means
+ * "no filter" -- but a packet lookup has no meaningful default, so an absent
+ * value is a bad request rather than a broader query.
+ */
+export function requireParam(value: string | null, name: string): string {
+  if (value === null || value === '') throw new HttpError(400, `${name} is required`);
+  return value;
+}
+
+/**
+ * A packet sequence. Kept as a string all the way to Postgres: sequences on
+ * busy channels exceed the safe integer range, and a round trip through a
+ * JavaScript number would silently round one.
+ */
+export function parseSequence(value: string | null): string {
+  const sequence = requireParam(value, 'sequence');
+  if (!/^\d+$/.test(sequence)) throw new HttpError(400, 'sequence must be a positive integer');
+  return sequence;
+}
+
+/**
+ * A response status a handler chooses deliberately.
+ *
+ * The five paged endpoints always answer 200, so the server turned every
+ * rejected promise into a 500. A packet lookup has two legitimate non-200
+ * answers -- an unusable key and a packet nobody has -- and neither is an
+ * internal error.
+ */
+export class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'HttpError';
+  }
+}

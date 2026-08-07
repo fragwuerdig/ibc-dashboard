@@ -2,11 +2,13 @@ import { createServer, type Server } from 'node:http';
 import type { AppConfig } from '../config/env.js';
 import type { DbPool } from '../db/pool.js';
 import { logger } from '../log.js';
+import { HttpError } from './params.js';
 import {
   getAmountTxs,
   getBinnedFees,
   getBinnedTxs,
   getFeeTotals,
+  getPacket,
   getRelayTxs,
   getTransfers,
 } from './routes.js';
@@ -20,10 +22,11 @@ const ROUTES: Record<string, Handler> = {
   '/api/v1/amount_txs': getAmountTxs,
   '/api/v1/fee_totals': getFeeTotals,
   '/api/v1/binned_fees': getBinnedFees,
+  '/api/v1/packet': getPacket,
 };
 
 /**
- * Five GET routes over Postgres. Node's own http server covers this without a
+ * Seven GET routes over Postgres. Node's own http server covers this without a
  * framework dependency in the runtime image.
  */
 export function createApiServer(pool: DbPool, config: AppConfig): Server {
@@ -78,6 +81,12 @@ export function createApiServer(pool: DbPool, config: AppConfig): Server {
     handler(pool, url.searchParams)
       .then((body) => send(res, 200, body))
       .catch((error: unknown) => {
+        // A status the handler chose is an answer, not a failure: logging it as
+        // an error would make a mistyped URL look like a broken server.
+        if (error instanceof HttpError) {
+          send(res, error.status, { error: error.message });
+          return;
+        }
         logger.error('request failed', {
           path: url.pathname,
           query: url.search,

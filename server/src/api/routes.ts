@@ -1,9 +1,13 @@
 import type { DbPool } from '../db/pool.js';
+import { readPacketCycle, type PacketCycle } from '../db/packets.js';
 import {
+  HttpError,
   parseChain,
   parseLimit,
   parsePage,
   parseRelayers,
+  parseSequence,
+  requireParam,
   parseTimestamp,
 } from './params.js';
 
@@ -297,4 +301,21 @@ export async function getBinnedFees(pool: DbPool, query: URLSearchParams): Promi
   );
 
   return rows.map((row) => ({ day: row.day, usd: Number(row.usd) }));
+}
+
+/**
+ * One packet's whole life, keyed from either end of its channel pair.
+ *
+ * Unlike the paged endpoints this one can legitimately fail to answer: a key
+ * that is unusable is a 400 and a packet nobody indexed is a 404, neither of
+ * which is an internal error. Both are raised as `HttpError`.
+ */
+export async function getPacket(pool: DbPool, query: URLSearchParams): Promise<PacketCycle> {
+  const chain = requireParam(query.get('chain'), 'chain');
+  const channel = requireParam(query.get('channel'), 'channel');
+  const sequence = parseSequence(query.get('sequence'));
+
+  const cycle = await readPacketCycle(pool, chain, channel, sequence);
+  if (!cycle) throw new HttpError(404, 'no packet indexed for this chain, channel, and sequence');
+  return cycle;
 }
