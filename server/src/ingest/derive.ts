@@ -51,6 +51,20 @@ interface RefreshState {
 /** Per chain, held in memory: losing it on restart costs one extra refresh. */
 const refreshState = new Map<string, RefreshState>();
 
+/**
+ * Serializes topology refreshes across chains.
+ *
+ * `runDerive` follows every chain concurrently, but `refreshTopology` rebuilds
+ * `channel_peers` and re-derives `transfers` for the whole dataset, not just
+ * the chain that triggered it. Two chains hitting their refresh cadence
+ * together used to run that rebuild in overlapping transactions, which
+ * Postgres reported as "deadlock detected" and aborted -- observed across
+ * several chains during a rederive, when catch-up makes refreshes frequent.
+ * Chaining onto this promise makes the second refresh wait for the first
+ * instead of racing it.
+ */
+let topologyRefreshChain: Promise<void> = Promise.resolve();
+
 export function shouldRefreshTopology(state: RefreshState, now: number): boolean {
   if (state.segmentsSince === 0) return false;
   if (state.segmentsSince >= PEERS_REFRESH_SEGMENTS) return true;
@@ -209,10 +223,20 @@ async function deriveSegment(
 }
 
 async function refreshTopology(pool: DbPool): Promise<void> {
-  await withTransaction(pool, async (dbClient) => {
-    await rebuildChannelPeers(dbClient);
-    await deriveUnresolvedTransfers(dbClient);
-  });
+  const run = () =>
+    withTransaction(pool, async (dbClient) => {
+      await rebuildChannelPeers(dbClient);
+      await deriveUnresolvedTransfers(dbClient);
+    });
+  // Chained rather than awaited-then-run: queuing behind whatever is already
+  // pending is what keeps two chains' refreshes from ever overlapping, even
+  // when both arrive while a third is still running.
+  const next = topologyRefreshChain.then(run, run);
+  topologyRefreshChain = next.then(
+    () => undefined,
+    () => undefined,
+  );
+  await next;
 }
 
 function isRecordedGap(gaps: readonly IngestGap[], from: number, to: number): boolean {

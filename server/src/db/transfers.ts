@@ -125,6 +125,11 @@ LEFT JOIN channel_peers peer
   ON peer.src_chain = s.src_chain AND peer.src_port = s.src_port
  AND peer.src_channel = s.src_channel AND peer.dst_port = s.dst_port
  AND peer.dst_channel = s.dst_channel
+-- Ordered on the conflict key so two of these upserts running concurrently --
+-- one per chain, from deriveTransfersForKeys and deriveUnresolvedTransfers --
+-- take row locks in the same order instead of a cycle. Without this,
+-- Postgres reports "deadlock detected" and aborts one of the transactions.
+ORDER BY s.src_chain, s.src_channel, s.sequence
 `;
 
 const UPSERT = `
