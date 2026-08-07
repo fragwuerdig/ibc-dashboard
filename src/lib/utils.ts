@@ -23,11 +23,14 @@ export function coinConfigForDenom(denom: string): CoinConfig{
     if (lookup) {
         return lookup;
     }
+    // An uncurated denomination has no icon, and says so. It used to name a
+    // file that has never existed, so every unknown token rendered as a broken
+    // image -- see DenomIcon, which turns an empty icon into a question mark.
     return {
         symbol: base.toUpperCase(),
         decimals: 6,
         name: base,
-        icon: "/assets/denoms/unknown.png",
+        icon: "",
     };
 }
 

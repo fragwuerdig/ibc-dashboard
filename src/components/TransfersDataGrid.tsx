@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { motion } from "framer-motion"
 import { fetchTransfers, type TransferResponse } from "@/lib/queries"
 import { coinConfigForDenom, dateRangeToTimestamps, ellipsizeTxId, formatNumber } from "@/lib/utils"
+import DenomIcon from "./DenomIcon"
 import LoadingAnimate from "./LoadingAnimate"
 import { DateRangePicker } from "./DateRangePicker"
 import { CHAINS } from "@/lib/config"
@@ -163,7 +164,7 @@ export default function TransactionsDataGrid() {
                         <TableRow key={i}>
                           <TableCell className="pl-6">
                             <div className="flex flex-row items-center gap-2">
-                              <img src={coinCfg?.icon} alt={coinCfg?.symbol} className="w-5 h-5 rounded-full" />
+                              <DenomIcon denom={tx.denom} />
                               <p className="font-semibold">{coinCfg?.symbol}</p>
                             </div>
                           </TableCell>
