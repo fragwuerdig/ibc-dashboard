@@ -140,10 +140,12 @@ export const DENOMS: Record<string, CoinConfig> = {
 export const CHAINS: Record<string, ChainConfig> = {
   "columbus-5": {
     name: "Terra Classic",
-    // Chains are shown with their native token's logo. The placeholders these
-    // replaced were lettered badges -- LUNC, OSMO, AXL, NBL -- which read as
-    // missing artwork rather than as a chain. Noble's is USDC because that is
-    // what Noble issues and charges fees in.
+    // Chains are shown with their native token's logo, which the repo already
+    // carries for the denominations. The placeholders these replaced were
+    // lettered badges -- LUNC, OSMO, AXL, NBL -- which read as missing artwork
+    // rather than as a chain. Noble is the exception: it has a logo of its own
+    // that looks nothing like the USDC it issues, taken from the cosmos
+    // chain-registry.
     icon: "/denoms/uluna.png",
     // The path segment selects the chain by ID, not by network: the finder is
     // multi-chain now and resolves it against hexxagon's chain registry. A
@@ -167,7 +169,7 @@ export const CHAINS: Record<string, ChainConfig> = {
   },
   "noble-1": {
     name: "Noble",
-    icon: "/denoms/uusdc.png",
+    icon: "/chains/noble.png",
     explorerUrlTxLookup: "https://www.mintscan.io/noble/txs/",
     avgBlockSeconds: 1,
   },
