@@ -69,6 +69,44 @@ describe('fetchDenomRegistry', () => {
     expect(rows.map((r) => r.denom).sort()).toEqual(['NBZ', 'factory/inj1abc/NBZ']);
   });
 
+  it('indexes an asset under the name it had on the chain it came from', async () => {
+    // A token arriving over an Ethereum light client is named by its ERC-20
+    // contract address, which appears nowhere else in the list. Its decimals
+    // are the counterparty's: the Osmosis representation can differ.
+    const rows = await fetchDenomRegistry({
+      fetchImpl: respondWith({
+        assets: [
+          asset({
+            symbol: 'WBTC',
+            decimals: 8,
+            sourceDenom: 'factory/osmo1abc/wbtc',
+            counterparty: [
+              { sourceDenom: '0x2260fac5e5542a773aa44fbcfedf7c193bc2c599', symbol: 'WBTC', decimals: 8 },
+            ],
+          }),
+        ],
+      }),
+    });
+
+    expect(rows).toContainEqual({
+      denom: '0x2260fac5e5542a773aa44fbcfedf7c193bc2c599',
+      symbol: 'WBTC',
+      decimals: 8,
+    });
+  });
+
+  it('falls back to the asset when a counterparty omits its own metadata', async () => {
+    const rows = await fetchDenomRegistry({
+      fetchImpl: respondWith({
+        assets: [
+          asset({ symbol: 'FOO', decimals: 12, sourceDenom: 'ufoo', counterparty: [{ sourceDenom: '0xdead' }] }),
+        ],
+      }),
+    });
+
+    expect(rows).toContainEqual({ denom: '0xdead', symbol: 'FOO', decimals: 12 });
+  });
+
   it('keeps the first entry when a denom appears twice', async () => {
     const rows = await fetchDenomRegistry({
       fetchImpl: respondWith({

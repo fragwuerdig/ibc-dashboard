@@ -30,6 +30,18 @@ const assetlistSchema = z.object({
         decimals: z.number().int().min(0).max(36),
         sourceDenom: z.string().optional(),
         coinMinimalDenom: z.string().optional(),
+        /** Where the asset came from, including its name on that chain. */
+        counterparty: z
+          .array(
+            z
+              .object({
+                sourceDenom: z.string().optional(),
+                symbol: z.string().optional(),
+                decimals: z.number().int().min(0).max(36).optional(),
+              })
+              .passthrough(),
+          )
+          .optional(),
       })
       .passthrough(),
   ),
@@ -69,17 +81,29 @@ export async function fetchDenomRegistry(
     throw new AssetlistFetchError(`assetlist did not match the expected shape`);
   }
 
-  // An asset is reachable under both names: the origin chain's base denom and,
-  // for factory tokens, the full factory path. Both are keys a trace can end
-  // with, so both are stored.
   const rows = new Map<string, DenomMetaRow>();
+  // First entry wins throughout. The list is ordered with canonical assets
+  // ahead of their bridged variants, and those variants share a source denom
+  // while disagreeing about nothing that matters here.
+  const add = (denom: string | undefined, symbol: string, decimals: number): void => {
+    if (!denom || rows.has(denom)) return;
+    rows.set(denom, { denom, symbol, decimals });
+  };
+
   for (const asset of parsed.data.assets) {
-    for (const denom of [asset.sourceDenom, asset.coinMinimalDenom]) {
-      if (!denom) continue;
-      // First entry wins. The list is ordered with canonical assets ahead of
-      // their bridged variants, and those variants share a source denom while
-      // disagreeing about nothing that matters here.
-      if (!rows.has(denom)) rows.set(denom, { denom, symbol: asset.symbol, decimals: asset.decimals });
+    // An asset is reachable under both names: the origin chain's base denom
+    // and, for factory tokens, the full factory path. Both are keys a trace
+    // can end with.
+    add(asset.sourceDenom, asset.symbol, asset.decimals);
+    add(asset.coinMinimalDenom, asset.symbol, asset.decimals);
+
+    // And under whatever it was called on the chain it came from. Tokens
+    // arriving over an Ethereum light client carry their ERC-20 contract
+    // address as the denomination -- `0x2260fac...` for WBTC -- which appears
+    // nowhere else in the list. Their decimals are the counterparty's, not the
+    // Osmosis representation's, since the two can differ.
+    for (const peer of asset.counterparty ?? []) {
+      add(peer.sourceDenom, peer.symbol ?? asset.symbol, peer.decimals ?? asset.decimals);
     }
   }
 

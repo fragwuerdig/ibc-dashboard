@@ -58,7 +58,10 @@ export function coinConfigForDenom(
 
     if (registry) {
         for (const candidate of denomSuffixes(denom)) {
-            const known = registry.get(candidate);
+            // Lower-cased as a fallback because an Ethereum contract address is
+            // case-insensitive: the same token arrives checksum-cased or not
+            // depending on who wrote the packet.
+            const known = registry.get(candidate) ?? registry.get(candidate.toLowerCase());
             if (known) {
                 // No icon: the registry supplies logo URLs, but loading images
                 // from a third-party host on every row is a different decision
@@ -70,11 +73,24 @@ export function coinConfigForDenom(
     }
 
     return {
-        symbol: base.toUpperCase(),
+        symbol: fallbackSymbol(base),
         decimals: null,
         name: base,
         icon: "",
     };
+}
+
+/**
+ * A readable stand-in when nothing knows the denomination.
+ *
+ * Upper-casing is right for a ticker-shaped denom and wrong for everything
+ * else: a token arriving over an Ethereum light client is named by its
+ * contract address, which becomes `0X2260FAC5E5542A773AA44FBCFEDF7C193BC2C599`
+ * -- forty-two characters of shouting in a table cell.
+ */
+function fallbackSymbol(base: string): string {
+    if (/^0x[0-9a-f]+$/i.test(base) || base.length > 16) return ellipsizeTxId(base, 6, 4);
+    return base.toUpperCase();
 }
 
 export function formatNumber(num: number, p: number, keepDecimals = 2): string {
