@@ -1,11 +1,11 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select"
 import { Button } from "@/components/ui/button"
 import { motion } from "framer-motion"
 import { fetchTransfers, type TransferResponse } from "@/lib/queries"
-import { BASE_UNITS_HINT, coinConfigForDenom, dateRangeToTimestamps, ellipsizeTxId, formatCoinValue } from "@/lib/utils"
+import { BASE_UNITS_HINT, appendUnique, coinConfigForDenom, dateRangeToTimestamps, ellipsizeTxId, formatCoinValue } from "@/lib/utils"
 import { useDenomRegistry } from "@/providers/DenomRegistryProvider"
 import DenomIcon from "./DenomIcon"
 import LoadingAnimate from "./LoadingAnimate"
@@ -20,6 +20,9 @@ const SELECTABLE_CHAINS = [
   'axelar-dojo-1',
   'noble-1',
 ]
+
+/** A transfer is one packet, and a packet is its source channel plus sequence. */
+const transferKey = (row: TransferResponse) => `${row.from_chain}|${row.src_channel}|${row.seq}`
 
 export default function TransactionsDataGrid() {
   const denoms = useDenomRegistry()
@@ -38,7 +41,13 @@ export default function TransactionsDataGrid() {
   
   const [transactions, setTransactions] = useState<TransferResponse[]>([]);
 
+  // Only the newest request may write. Two runs used to both append: React's
+  // StrictMode double-invokes effects in development, and a filter changed
+  // twice in quick succession does the same in production.
+  const latestRequest = useRef(0);
+
   useEffect(() => {
+    const request = (latestRequest.current += 1);
     setLoading(true);
     async function loadData() {
       let timeRange = undefined;
@@ -47,8 +56,9 @@ export default function TransactionsDataGrid() {
       } 
       
       const data = await fetchTransfers(100, fetchPage, timeRange, fromChain, toChain);
+      if (latestRequest.current !== request) return;
       
-      setTransactions(prev => [...prev, ...data]);
+      setTransactions(prev => appendUnique(prev, data, transferKey));
       setLoading(false);
       setFetchPage(fetchPage + 1);
     }

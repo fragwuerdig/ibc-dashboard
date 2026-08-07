@@ -181,3 +181,27 @@ export function dateRangeToTimestamps(range: { from: Date; to: Date }): { from?:
 
   return { from: fromTimestamp / 1000, to: toTimestamp / 1000 };
 }
+/**
+ * Appends a page, skipping rows already held.
+ *
+ * Both grids accumulate pages client-side against an OFFSET-paged API, so a
+ * row that arrives while someone is reading shifts the window and pushes rows
+ * from page N onto page N+1. Appending blindly shows those twice. Keying on
+ * each row's identity makes the merge idempotent, which also covers a page
+ * fetched twice for any other reason.
+ */
+export function appendUnique<T>(
+  prev: readonly T[],
+  next: readonly T[],
+  keyOf: (row: T) => string,
+): T[] {
+  const seen = new Set(prev.map(keyOf));
+  const merged = [...prev];
+  for (const row of next) {
+    const key = keyOf(row);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    merged.push(row);
+  }
+  return merged;
+}

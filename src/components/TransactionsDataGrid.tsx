@@ -1,11 +1,11 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select"
 import { Button } from "@/components/ui/button"
 import { motion } from "framer-motion"
 import { fetchTransactions, type TransactionResponse } from "@/lib/queries"
-import { dateRangeToTimestamps, ellipsizeTxId } from "@/lib/utils"
+import { appendUnique, dateRangeToTimestamps, ellipsizeTxId } from "@/lib/utils"
 import LoadingAnimate from "./LoadingAnimate"
 import { DateRangePicker } from "./DateRangePicker"
 import { CHAINS, RELAYERS } from "@/lib/config"
@@ -19,6 +19,10 @@ const SELECTABLE_CHAINS = [
   'axelar-dojo-1',
   'noble-1',
 ]
+
+/** A leg is one packet message: the transaction it landed in, plus which one. */
+const legKey = (row: TransactionResponse) =>
+  `${row.chain_id}|${row.tx}|${row.tx_type}|${row.sequence}`
 
 export default function TransactionsDataGrid() {
   
@@ -37,7 +41,11 @@ export default function TransactionsDataGrid() {
 
   const {selectedRelayer} = useSelectedRelayer();
 
+  // Only the newest request may write -- see TransfersDataGrid for why.
+  const latestRequest = useRef(0);
+
   useEffect(() => {
+    const request = (latestRequest.current += 1);
     setLoading(true);
     async function loadData() {
       let timeRange = undefined;
@@ -45,7 +53,8 @@ export default function TransactionsDataGrid() {
         timeRange = dateRangeToTimestamps({ from: dateRange.from as Date, to: dateRange.to as Date });
       } 
       const data = await fetchTransactions(100, fetchPage, timeRange, chain, selectedRelayer === "all" ? [] : RELAYERS[selectedRelayer].addresses);
-      setTransactions(prev => [...prev, ...data]);
+      if (latestRequest.current !== request) return;
+      setTransactions(prev => appendUnique(prev, data, legKey));
       setLoading(false);
       setFetchPage(fetchPage + 1);
     }
