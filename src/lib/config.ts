@@ -140,7 +140,11 @@ export const DENOMS: Record<string, CoinConfig> = {
 export const CHAINS: Record<string, ChainConfig> = {
   "columbus-5": {
     name: "Terra Classic",
-    icon: "/chains/columbus-5.svg",
+    // Chains are shown with their native token's logo. The placeholders these
+    // replaced were lettered badges -- LUNC, OSMO, AXL, NBL -- which read as
+    // missing artwork rather than as a chain. Noble's is USDC because that is
+    // what Noble issues and charges fees in.
+    icon: "/denoms/uluna.png",
     // The path segment selects the chain by ID, not by network: the finder is
     // multi-chain now and resolves it against hexxagon's chain registry. A
     // literal "mainnet" matches nothing there and falls back to the first
@@ -151,19 +155,19 @@ export const CHAINS: Record<string, ChainConfig> = {
   },
   "osmosis-1": {
     name: "Osmosis",
-    icon: "/chains/osmosis.svg",
+    icon: "/denoms/uosmo.webp",
     explorerUrlTxLookup: "https://www.mintscan.io/osmosis/txs/",
     avgBlockSeconds: 1,
   },
   "axelar-dojo-1": {
     name: "Axelar",
-    icon: "/chains/axelar.svg",
+    icon: "/denoms/uaxl.png",
     explorerUrlTxLookup: "https://axelarscan.io/tx/",
     avgBlockSeconds: 5,
   },
   "noble-1": {
     name: "Noble",
-    icon: "/chains/noble.svg",
+    icon: "/denoms/uusdc.png",
     explorerUrlTxLookup: "https://www.mintscan.io/noble/txs/",
     avgBlockSeconds: 1,
   },
