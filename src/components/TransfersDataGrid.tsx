@@ -10,7 +10,7 @@ import LoadingAnimate from "./LoadingAnimate"
 import { DateRangePicker } from "./DateRangePicker"
 import { CHAINS } from "@/lib/config"
 import { InfoTooltip } from "./InfoTooltip"
-import NavigateExplorerButton from "./NavigateExplorerButton"
+import OpenPacketButton from "./OpenPacketButton"
 
 const SELECTABLE_CHAINS = [
   'columbus-5',
@@ -171,7 +171,7 @@ export default function TransactionsDataGrid() {
                             {formatNumber(Number(tx.amount), coinCfg.decimals, coinCfg.minDecimals)}</TableCell>
                           <TableCell>
                             <div className="flex flex-row gap-1 items-center">
-                              <NavigateExplorerButton tx={tx.from_tx || ""} chain={tx.from_chain} />
+                              <OpenPacketButton chain={tx.from_chain} channel={tx.src_channel} sequence={tx.seq} />
                               <p>{ellipsizeTxId(tx.from_tx)}</p>
                             </div>
                           </TableCell>

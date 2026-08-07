@@ -167,6 +167,21 @@ export const CHAINS: Record<string, ChainConfig> = {
   },
 }
 
+/**
+ * Address to curated relayer, built from the same list the selector uses.
+ *
+ * An address absent from it renders as an address rather than as "unknown" --
+ * the dashboard has no basis for claiming a relayer is unidentified when it
+ * only means nobody has curated them.
+ */
+export function relayerForAddress(address: string | null): RelayerConfig | null {
+  if (!address) return null;
+  for (const relayer of Object.values(RELAYERS)) {
+    if (relayer.addresses.includes(address)) return relayer;
+  }
+  return null;
+}
+
 export const RELAYERS: Record<string, RelayerConfig> = {
   "luncgoblins": {
     name: "LuncGoblins",

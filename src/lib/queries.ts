@@ -165,3 +165,59 @@ export async function fetchNumRelayedTransactions(
     const response = await axios.get(`${API_URL}/api/v1/amount_txs`, { params });
     return response.data as { type: string; count: string }[];
 }
+export type HopKind = 'transfer' | 'receive' | 'acknowledge' | 'timeout';
+export type HopState = 'present' | 'pending' | 'not_indexed' | 'not_applicable';
+
+export interface PacketHop {
+    kind: HopKind,
+    state: HopState,
+    reason: string | null,
+    chainId: string | null,
+    txHash: string | null,
+    height: number | null,
+    time: string | null,
+    signer: string | null,
+    /** Null when the transaction predates fee capture -- not the same as zero. */
+    fee: { denom: string, amount: string }[] | null,
+    port: string,
+    channel: string,
+}
+
+export interface PacketCycleResponse {
+    srcPort: string,
+    srcChannel: string,
+    dstPort: string,
+    dstChannel: string,
+    sequence: string,
+    srcChain: string | null,
+    dstChain: string | null,
+    result: 'acknowledged' | 'timedout' | 'in_flight',
+    sender: string | null,
+    receiver: string | null,
+    amount: string | null,
+    denom: string | null,
+    hops: PacketHop[],
+}
+
+/**
+ * One packet's whole life. `chain` and `channel` may name either end of the
+ * pair -- the server resolves the canonical source end when it can.
+ *
+ * Returns null for a packet nobody indexed, which the endpoint answers with a
+ * 404 rather than an empty cycle.
+ */
+export async function fetchPacketCycle(
+    chain: string,
+    channel: string,
+    sequence: string,
+): Promise<PacketCycleResponse | null> {
+    try {
+        const response = await axios.get(`${API_URL}/api/v1/packet`, {
+            params: { chain, channel, sequence },
+        });
+        return response.data as PacketCycleResponse;
+    } catch (error) {
+        if (axios.isAxiosError(error) && error.response?.status === 404) return null;
+        throw error;
+    }
+}

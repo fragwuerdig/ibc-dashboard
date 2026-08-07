@@ -11,7 +11,7 @@ import { DateRangePicker } from "./DateRangePicker"
 import { CHAINS, RELAYERS } from "@/lib/config"
 import { useSelectedRelayer } from "@/providers/SelectedRelayerProvider"
 import { InfoTooltip } from "./InfoTooltip"
-import NavigateExplorerButton from "./NavigateExplorerButton"
+import OpenPacketButton from "./OpenPacketButton"
 
 const SELECTABLE_CHAINS = [
   'columbus-5',
@@ -151,7 +151,15 @@ export default function TransactionsDataGrid() {
                         <TableRow key={i}>
                           <TableCell className="pl-6">
                             <div className="flex flex-row gap-1 items-center">
-                              <NavigateExplorerButton tx={tx.tx} chain={tx.chain_id} />
+                              <OpenPacketButton
+                                chain={tx.chain_id}
+                                // An acknowledge or timeout leg is observed on the
+                                // source chain, a receive on the destination. Passing
+                                // the end this row actually saw lets the server do the
+                                // topology lookup instead of the grid.
+                                channel={tx.tx_type === 'receive' ? tx.dest_channel : tx.src_channel}
+                                sequence={tx.sequence}
+                              />
                               <p>{ellipsizeTxId(tx.tx)}</p>
                               
                             </div>

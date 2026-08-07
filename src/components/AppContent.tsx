@@ -4,6 +4,7 @@ import RelayTxsView from './views/RelayTxsView';
 import TransfersView from './views/TransfersView';
 import IndexStatusView from './views/IndexStatusView';
 import RelayFeesView from './views/RelayFeesView';
+import PacketCycleView from './views/PacketCycleView';
 
 
 const ROUTED_COMPONENTS: Record<string, React.FC> = {
@@ -14,11 +15,20 @@ const ROUTED_COMPONENTS: Record<string, React.FC> = {
 };
 
 const AppContent: React.FC = () => {
-    const { selectedNavItem } = useNav();
-    if (!selectedNavItem) {
-        return null;
+    const { route } = useNav();
+
+    if (route.kind === 'packet') {
+        return (
+            <PacketCycleView
+                chain={route.chain}
+                channel={route.channel}
+                sequence={route.sequence}
+            />
+        );
     }
-    return ROUTED_COMPONENTS[selectedNavItem.key] ? React.createElement(ROUTED_COMPONENTS[selectedNavItem.key]) : null;
+
+    const Component = ROUTED_COMPONENTS[route.key];
+    return Component ? <Component /> : null;
 };
 
 export default AppContent;

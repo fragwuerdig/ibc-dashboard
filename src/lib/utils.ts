@@ -54,6 +54,21 @@ export function formatNumber(num: number, p: number, keepDecimals = 2): string {
 }
 
 /**
+ * One coin amount, at a precision that survives being small.
+ *
+ * `formatNumber` is built for aggregates and rounds to two decimals, which
+ * turns a single relay fee of 2100uosmo into "0 OSMO" -- a claim that the
+ * relayer paid nothing. Amounts below one unit keep three significant digits
+ * instead, so the figure stays true at both ends of the range.
+ */
+export function formatCoinAmount(amount: number, decimals: number, minDecimals = 2): string {
+  const scaled = amount / Math.pow(10, decimals);
+  if (scaled === 0) return '0';
+  if (Math.abs(scaled) < 1) return String(parseFloat(scaled.toPrecision(3)));
+  return formatNumber(amount, decimals, minDecimals);
+}
+
+/**
  * Sums the priced rows of a fee-totals response.
  *
  * Unpriced denominations are counted separately rather than added as zero:
