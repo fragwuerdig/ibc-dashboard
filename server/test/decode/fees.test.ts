@@ -89,6 +89,40 @@ describe('fee decoding against recorded node responses', () => {
   });
 });
 
+describe('sender fee decoding', () => {
+  it('reads the fee the sender paid to start a transfer', () => {
+    const { sends, fee, senderFee } = decodeTx('columbus-5', fixture('columbus-5.send.single'));
+
+    expect(sends).toHaveLength(1);
+    expect(fee).toBeNull();
+    expect(senderFee).not.toBeNull();
+    expect(senderFee?.chainId).toBe('columbus-5');
+    expect(senderFee?.txHash).toBe(fixture('columbus-5.send.single').hash);
+    expect(senderFee?.payer).toBeTruthy();
+    expect(senderFee?.coins.length).toBeGreaterThan(0);
+  });
+
+  it('reads a sender fee for every recorded send fixture', () => {
+    for (const chain of ['columbus-5', 'osmosis-1', 'axelar-dojo-1', 'noble-1']) {
+      const { senderFee } = decodeTx(chain, fixture(`${chain}.send.single`));
+      expect(senderFee, `${chain} send should be counted as user spend`).not.toBeNull();
+      expect(senderFee?.payer).toBeTruthy();
+    }
+  });
+
+  it('produces no sender fee for a relay transaction', () => {
+    const names = ['recv.single', 'ack.single', 'timeout.single'].map((k) => `columbus-5.${k}`);
+    for (const name of names) {
+      const { senderFee } = decodeTx('columbus-5', fixture(name));
+      expect(senderFee, `${name} is relayer spend, not user spend`).toBeNull();
+    }
+  });
+
+  it('produces no sender fee for a batched relay', () => {
+    expect(decodeTx('osmosis-1', fixture('osmosis-1.ack.batched')).senderFee).toBeNull();
+  });
+});
+
 describe('fee decoding edge cases', () => {
   const baseTx = (events: unknown[], code = 0, gas?: { wanted: string; used: string }): RpcTx =>
     txSchema.parse({
@@ -163,6 +197,71 @@ describe('fee decoding edge cases', () => {
     const { fee } = decodeTx('osmosis-1', tx);
     expect(fee?.gasWanted).toBeNull();
     expect(fee?.gasUsed).toBeNull();
+  });
+
+  const sendPacket = {
+    type: 'send_packet',
+    attributes: attrs({
+      msg_index: '0',
+      packet_sequence: '1',
+      packet_src_port: 'transfer',
+      packet_src_channel: 'channel-1',
+      packet_dst_port: 'transfer',
+      packet_dst_channel: 'channel-2',
+      packet_data: JSON.stringify({
+        denom: 'uluna',
+        amount: '1000',
+        sender: 'terra1sender',
+        receiver: 'osmo1receiver',
+      }),
+    }),
+  };
+
+  it('counts a transfer that also relays as relayer spend, not user spend', () => {
+    // A relayer clearing its own packet in the same transaction it sends one.
+    // Recording both would charge the same fee twice, once to each side.
+    const tx = baseTx([
+      { type: 'tx', attributes: attrs({ fee: '250uosmo', fee_payer: 'osmo1relayer' }) },
+      recvPacket,
+      sendPacket,
+    ]);
+
+    const { fee, senderFee } = decodeTx('osmosis-1', tx);
+    expect(fee?.coins).toEqual([{ denom: 'uosmo', amount: '250' }]);
+    expect(senderFee).toBeNull();
+  });
+
+  it('counts a transfer alongside a client update as relayer spend', () => {
+    const tx = baseTx([
+      { type: 'tx', attributes: attrs({ fee: '250uosmo', fee_payer: 'osmo1relayer' }) },
+      { type: 'update_client', attributes: attrs({ client_id: '07-tendermint-1' }) },
+      sendPacket,
+    ]);
+
+    const { fee, senderFee } = decodeTx('osmosis-1', tx);
+    expect(fee).not.toBeNull();
+    expect(senderFee).toBeNull();
+  });
+
+  it('keeps a sender fee whose fee attribute is an empty string', () => {
+    const tx = baseTx([
+      { type: 'tx', attributes: attrs({ fee: '', fee_payer: 'osmo1sender' }) },
+      sendPacket,
+    ]);
+    expect(decodeTx('osmosis-1', tx).senderFee?.coins).toEqual([]);
+  });
+
+  it('produces no sender fee for a failed transfer', () => {
+    const tx = baseTx(
+      [{ type: 'tx', attributes: attrs({ fee: '250uosmo', fee_payer: 'osmo1sender' }) }, sendPacket],
+      11,
+    );
+    expect(decodeTx('osmosis-1', tx).senderFee).toBeNull();
+  });
+
+  it('produces no sender fee when no payer can be resolved', () => {
+    const tx = baseTx([{ type: 'tx', attributes: attrs({ fee: '250uosmo' }) }, sendPacket]);
+    expect(decodeTx('osmosis-1', tx).senderFee).toBeNull();
   });
 
   it('records gas when the node reports it', () => {

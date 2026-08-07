@@ -136,7 +136,12 @@ describe('decodeTx edge cases', () => {
       ],
       11,
     );
-    expect(decodeTx('columbus-5', tx)).toEqual({ legs: [], sends: [], fee: null });
+    expect(decodeTx('columbus-5', tx)).toEqual({
+      legs: [],
+      sends: [],
+      fee: null,
+      senderFee: null,
+    });
   });
 
   it('skips a packet event missing its channel identifiers', () => {

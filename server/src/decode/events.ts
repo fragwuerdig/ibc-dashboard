@@ -77,8 +77,17 @@ export interface DecodedFee {
 export interface DecodedTx {
   legs: DecodedLeg[];
   sends: DecodedSend[];
-  /** Null when the transaction is not relayer spend -- see `decodeTx`. */
+  /** Null when the transaction is not relayer spend -- see `decodeFee`. */
   fee: DecodedFee | null;
+  /**
+   * What the *sender* paid to start a transfer. Null unless the transaction is
+   * user spend -- see `decodeSenderFee`.
+   *
+   * Deliberately a separate field rather than a discriminator on `fee`: the two
+   * are written to different tables, and a caller that treats them as one kind
+   * is the exact mistake that would put a user's cost into a relayer's total.
+   */
+  senderFee: DecodedFee | null;
 }
 
 export function attributeMap(event: RpcEvent): Record<string, string> {
@@ -102,7 +111,7 @@ export function decodeTx(chainId: string, tx: RpcTx): DecodedTx {
   const sends: DecodedSend[] = [];
 
   // A failed transaction changes no state, so it relayed nothing.
-  if (tx.tx_result.code !== 0) return { legs, sends, fee: null };
+  if (tx.tx_result.code !== 0) return { legs, sends, fee: null, senderFee: null };
 
   const events = tx.tx_result.events;
   const height = Number(tx.height);
@@ -141,7 +150,17 @@ export function decodeTx(chainId: string, tx: RpcTx): DecodedTx {
     }
   });
 
-  return { legs, sends, fee: decodeFee(chainId, tx, events, legs.length > 0) };
+  const relayed = legs.length > 0 || hasClientUpdate(events);
+
+  return {
+    legs,
+    sends,
+    fee: decodeFee(chainId, tx, events, legs.length > 0),
+    // A transaction that both sends and relays is relayer spend, not user
+    // spend: `relayed` excludes it here so the same fee is never recorded on
+    // both sides.
+    senderFee: !relayed && sends.length > 0 ? readFee(chainId, tx, events) : null,
+  };
 }
 
 /**
@@ -161,7 +180,17 @@ function decodeFee(
   hasLegs: boolean,
 ): DecodedFee | null {
   if (!hasLegs && !hasClientUpdate(events)) return null;
+  return readFee(chainId, tx, events);
+}
 
+/**
+ * The cost of a transaction, with no judgement about whose cost it is.
+ *
+ * Qualification lives in the callers -- `decodeFee` for relayer spend and the
+ * `senderFee` branch of `decodeTx` for user spend -- so the two can never
+ * disagree about how a fee is read, only about which transactions count.
+ */
+function readFee(chainId: string, tx: RpcTx, events: readonly RpcEvent[]): DecodedFee | null {
   const payer = findFeePayer(events) ?? findAccSeqAddress(events);
   if (!payer) return null; // Without a payer the row cannot answer "whose cost is this".
 
