@@ -325,3 +325,24 @@ export async function getPacket(pool: DbPool, query: URLSearchParams): Promise<P
   }
   return cycle;
 }
+
+export interface DenomMetaRowResponse {
+  denom: string;
+  symbol: string;
+  decimals: number;
+}
+
+/**
+ * Decimals for every denomination the registry knows.
+ *
+ * Served whole and fetched once by the dashboard rather than resolved per
+ * amount: the grids format hundreds of rows client-side, and a lookup per row
+ * would be a request per row. Roughly 2,500 rows compress to a few tens of
+ * kilobytes.
+ */
+export async function getDenoms(pool: DbPool): Promise<DenomMetaRowResponse[]> {
+  const { rows } = await pool.query<DenomMetaRowResponse>(
+    'SELECT denom, symbol, decimals FROM denom_registry ORDER BY denom',
+  );
+  return rows;
+}

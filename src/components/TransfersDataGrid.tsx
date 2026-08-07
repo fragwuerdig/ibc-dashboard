@@ -5,7 +5,8 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@
 import { Button } from "@/components/ui/button"
 import { motion } from "framer-motion"
 import { fetchTransfers, type TransferResponse } from "@/lib/queries"
-import { coinConfigForDenom, dateRangeToTimestamps, ellipsizeTxId, formatNumber } from "@/lib/utils"
+import { BASE_UNITS_HINT, coinConfigForDenom, dateRangeToTimestamps, ellipsizeTxId, formatCoinValue } from "@/lib/utils"
+import { useDenomRegistry } from "@/providers/DenomRegistryProvider"
 import DenomIcon from "./DenomIcon"
 import LoadingAnimate from "./LoadingAnimate"
 import { DateRangePicker } from "./DateRangePicker"
@@ -21,6 +22,7 @@ const SELECTABLE_CHAINS = [
 ]
 
 export default function TransactionsDataGrid() {
+  const denoms = useDenomRegistry()
   
   const [pageSize, _setPageSize] = useState(10)
   const [page, setPage] = useState(0)
@@ -158,18 +160,23 @@ export default function TransactionsDataGrid() {
                       const isSuccess = tx.result_type === "acknowledged";
                       const color = isSuccess ? "bg-green-500" : "bg-amber-500";
                       const hint = isSuccess ? "Success" : "Timed out";
-                      const coinCfg = coinConfigForDenom(tx.denom);
+                      const coinCfg = coinConfigForDenom(tx.denom, denoms);
+                      const amount = formatCoinValue(Number(tx.amount), coinCfg);
 
                       return (
                         <TableRow key={i}>
                           <TableCell className="pl-6">
                             <div className="flex flex-row items-center gap-2">
-                              <DenomIcon denom={tx.denom} />
+                              <DenomIcon denom={tx.denom} registry={denoms} />
                               <p className="font-semibold">{coinCfg?.symbol}</p>
                             </div>
                           </TableCell>
                           <TableCell className="pl-6">
-                            {formatNumber(Number(tx.amount), coinCfg.decimals, coinCfg.minDecimals)}</TableCell>
+                            <span title={amount.baseUnits ? BASE_UNITS_HINT : undefined}>
+                              {amount.text}
+                              {amount.baseUnits ? <span className="text-muted-foreground"> base</span> : null}
+                            </span>
+                          </TableCell>
                           <TableCell>
                             <div className="flex flex-row gap-1 items-center">
                               <OpenPacketButton chain={tx.from_chain} channel={tx.src_channel} sequence={tx.seq} />

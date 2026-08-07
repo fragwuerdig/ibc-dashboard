@@ -7,6 +7,7 @@ import {
   getAmountTxs,
   getBinnedFees,
   getBinnedTxs,
+  getDenoms,
   getFeeTotals,
   getPacket,
   getRelayTxs,
@@ -23,10 +24,11 @@ const ROUTES: Record<string, Handler> = {
   '/api/v1/fee_totals': getFeeTotals,
   '/api/v1/binned_fees': getBinnedFees,
   '/api/v1/packet': getPacket,
+  '/api/v1/denoms': getDenoms,
 };
 
 /**
- * Seven GET routes over Postgres. Node's own http server covers this without a
+ * Eight GET routes over Postgres. Node's own http server covers this without a
  * framework dependency in the runtime image.
  */
 export function createApiServer(pool: DbPool, config: AppConfig): Server {

@@ -7,6 +7,7 @@ import { runDerive } from './ingest/derive.js';
 import { runJob } from './ingest/pipeline.js';
 import { logger } from './log.js';
 import { startPricePoller } from './prices/poller.js';
+import { startDenomRegistryPoller } from './denoms/registry.js';
 
 async function main(): Promise<void> {
   const config = loadConfig();
@@ -39,6 +40,18 @@ async function main(): Promise<void> {
         signal: shutdown.signal,
       });
 
+  // Decimals for the denominations packets carry, so amounts are scaled from
+  // a source rather than guessed from the denomination's shape. Same rule as
+  // prices: only the read-serving role polls, and a failure leaves the stored
+  // rows standing.
+  const stopDenoms = server === null
+    ? () => undefined
+    : startDenomRegistryPoller(pool, {
+        intervalMs: config.denomRegistryRefreshSeconds * 1000,
+        baseUrl: config.denomRegistryUrl ?? undefined,
+        signal: shutdown.signal,
+      });
+
   let jobs: Promise<unknown>[] = [];
 
   try {
@@ -66,6 +79,7 @@ async function main(): Promise<void> {
     await Promise.allSettled(jobs);
 
     stopPrices();
+    stopDenoms();
     server?.close();
     await pool.end();
   }

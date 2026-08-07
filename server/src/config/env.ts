@@ -16,6 +16,9 @@ export interface AppConfig {
   readonly host: string;
   readonly corsOrigin: string;
   readonly priceRefreshSeconds: number;
+  /** Decimals change about never, so this is deliberately slow. */
+  readonly denomRegistryRefreshSeconds: number;
+  readonly denomRegistryUrl: string | null;
   readonly priceApiUrl: string | null;
   /** Root of the raw transaction archive, the source of truth every derived
    *  table is rebuilt from. */
@@ -50,6 +53,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     host: parseHost(env.HOST ?? '0.0.0.0'),
     corsOrigin: env.CORS_ORIGIN ?? '*',
     priceRefreshSeconds: positiveInt(env, 'PRICE_REFRESH_SECONDS', 300),
+    denomRegistryRefreshSeconds: positiveInt(env, 'DENOM_REGISTRY_REFRESH_SECONDS', 21_600),
+    denomRegistryUrl:
+      env.DENOM_REGISTRY_URL === undefined || env.DENOM_REGISTRY_URL === ''
+        ? null
+        : env.DENOM_REGISTRY_URL,
     priceApiUrl: env.PRICE_API_URL === undefined || env.PRICE_API_URL === '' ? null : env.PRICE_API_URL,
     archiveDir: nonEmpty(env, 'ARCHIVE_DIR', '/archive'),
   };

@@ -17,18 +17,61 @@ export function baseDenom(denom: string) {
     return parts[parts.length - 1];
 }
 
-export function coinConfigForDenom(denom: string): CoinConfig{
+/**
+ * Every suffix of a denomination path, longest first.
+ *
+ * A denomination arrives as the trace it travelled -- `transfer/channel-750/
+ * uusdc`, or `transfer/channel-122/factory/inj1.../NBZ`. The registry knows it
+ * by its origin name, which is the end of that path, but how much of the path
+ * is trace depends on the route: one hop for the first, and a factory path that
+ * itself contains slashes for the second. Trying successively shorter suffixes
+ * finds the registry's name without having to parse the trace.
+ */
+function denomSuffixes(denom: string): string[] {
+    const parts = denom.split("/");
+    return parts.map((_, i) => parts.slice(i).join("/"));
+}
+
+/**
+ * What a denomination is and how to scale it.
+ *
+ * Resolution order is deliberate. The curated list wins because it carries an
+ * icon and a name worth showing. The registry answers for everything else,
+ * which is most of what crosses these channels. Nothing guesses: a denomination
+ * neither list knows gets `decimals: null`, and its amounts are shown in base
+ * units rather than scaled by an assumption.
+ *
+ * Guessing used to happen here -- six decimals for anything unknown. It is
+ * right for the `u` denominations that dominate and wrong by twelve orders of
+ * magnitude for `inj`, by two for `basecro`, and by anything at all for a
+ * factory token, all while looking exactly as confident as a correct figure.
+ */
+export function coinConfigForDenom(
+    denom: string,
+    registry?: ReadonlyMap<string, { symbol: string; decimals: number }>,
+): CoinConfig {
     const base = baseDenom(denom);
-    const lookup = DENOMS[base];
-    if (lookup) {
-        return lookup;
+    const curated = DENOMS[base];
+    if (curated) {
+        return curated;
     }
-    // An uncurated denomination has no icon, and says so. It used to name a
-    // file that has never existed, so every unknown token rendered as a broken
-    // image -- see DenomIcon, which turns an empty icon into a question mark.
+
+    if (registry) {
+        for (const candidate of denomSuffixes(denom)) {
+            const known = registry.get(candidate);
+            if (known) {
+                // No icon: the registry supplies logo URLs, but loading images
+                // from a third-party host on every row is a different decision
+                // than reading a number from it. DenomIcon shows a question
+                // mark instead.
+                return { symbol: known.symbol, decimals: known.decimals, name: known.symbol, icon: "" };
+            }
+        }
+    }
+
     return {
         symbol: base.toUpperCase(),
-        decimals: 6,
+        decimals: null,
         name: base,
         icon: "",
     };
@@ -70,6 +113,35 @@ export function formatCoinAmount(amount: number, decimals: number, minDecimals =
   if (Math.abs(scaled) < 1) return String(parseFloat(scaled.toPrecision(3)));
   return formatNumber(amount, decimals, minDecimals);
 }
+
+/** An amount rendered in base units, because how to scale it is unknown. */
+export interface CoinValue {
+  text: string;
+  /** True when the figure is raw base units rather than whole tokens. */
+  baseUnits: boolean;
+}
+
+/**
+ * An amount, scaled when that is possible and honest when it is not.
+ *
+ * A denomination with unknown decimals cannot be scaled, and picking a number
+ * anyway produces a figure that is wrong by orders of magnitude while looking
+ * ordinary. Base units are unhelpful to read but they are the amount that is
+ * actually recorded, so callers can label them rather than mislead.
+ */
+export function formatCoinValue(amount: number, coin: CoinConfig): CoinValue {
+  if (coin.decimals === null) {
+    return { text: amount.toLocaleString('en-US'), baseUnits: true };
+  }
+  return {
+    text: formatCoinAmount(amount, coin.decimals, coin.minDecimals ?? 2),
+    baseUnits: false,
+  };
+}
+
+/** Why an amount is shown unscaled, for a tooltip or caption. */
+export const BASE_UNITS_HINT =
+  'Base units: this denomination is not in the registry, so how many decimals it has is unknown.';
 
 /**
  * Sums the priced rows of a fee-totals response.

@@ -1,6 +1,7 @@
 import React from 'react';
 import { CHAINS, relayerForAddress } from '@/lib/config';
-import { coinConfigForDenom, ellipsizeTxId, formatCoinAmount } from '@/lib/utils';
+import { BASE_UNITS_HINT, coinConfigForDenom, ellipsizeTxId, formatCoinValue } from '@/lib/utils';
+import { useDenomRegistry } from '@/providers/DenomRegistryProvider';
 import type { PacketHop as Hop } from '@/lib/queries';
 
 const HOP_TITLE: Record<Hop['kind'], string> = {
@@ -35,6 +36,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 function Fee({ fee }: { fee: Hop['fee'] }) {
+    const denoms = useDenomRegistry();
     // Null and empty are different answers: nothing recorded versus a fee of
     // zero, which Noble genuinely emits.
     if (fee === null) return <span className="text-muted-foreground">not recorded</span>;
@@ -43,11 +45,19 @@ function Fee({ fee }: { fee: Hop['fee'] }) {
     return (
         <span className="flex flex-row flex-wrap gap-x-2">
             {fee.map((coin) => {
-                const config = coinConfigForDenom(coin.denom);
+                const config = coinConfigForDenom(coin.denom, denoms);
+                const value = formatCoinValue(Number(coin.amount), config);
                 return (
-                    <span key={coin.denom} className="font-mono">
-                        {formatCoinAmount(Number(coin.amount), config.decimals, config.minDecimals ?? 2)}{' '}
-                        <span className="font-sans">{config.symbol}</span>
+                    <span
+                        key={coin.denom}
+                        className="font-mono"
+                        title={value.baseUnits ? BASE_UNITS_HINT : undefined}
+                    >
+                        {value.text}{' '}
+                        <span className="font-sans">
+                            {config.symbol}
+                            {value.baseUnits ? <span className="text-muted-foreground"> base</span> : null}
+                        </span>
                     </span>
                 );
             })}

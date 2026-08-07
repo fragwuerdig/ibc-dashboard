@@ -20,7 +20,9 @@ export const API_URL =
 
 export interface CoinConfig {
   symbol: string;
-  decimals: number;
+  /** Null when nothing knows how to scale this denomination. Amounts are then
+   *  shown in base units rather than scaled by an assumption. */
+  decimals: number | null;
   name: string;
   icon: string;
   minDecimals?: number;

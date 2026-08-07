@@ -225,3 +225,20 @@ export async function fetchPacketCycle(
         throw error;
     }
 }
+
+export interface DenomMetaResponse {
+    denom: string,
+    symbol: string,
+    decimals: number,
+}
+
+/**
+ * Decimals for every denomination the registry knows.
+ *
+ * Fetched whole and once: the grids format hundreds of rows client-side, and a
+ * lookup per row would be a request per row.
+ */
+export async function fetchDenoms(): Promise<DenomMetaResponse[]> {
+    const response = await axios.get(`${API_URL}/api/v1/denoms`);
+    return response.data as DenomMetaResponse[];
+}

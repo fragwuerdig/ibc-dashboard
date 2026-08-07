@@ -6,7 +6,8 @@ import PacketHop from '../PacketHop';
 import { InfoTooltip } from '../InfoTooltip';
 import { useNav } from '@/providers/NavProvider';
 import { CHAINS } from '@/lib/config';
-import { coinConfigForDenom, formatCoinAmount } from '@/lib/utils';
+import { BASE_UNITS_HINT, coinConfigForDenom, formatCoinValue } from '@/lib/utils';
+import { useDenomRegistry } from '@/providers/DenomRegistryProvider';
 import { fetchPacketCycle, type PacketCycleResponse } from '@/lib/queries';
 
 type Props = {
@@ -31,6 +32,7 @@ const RESULT_LABEL: Record<PacketCycleResponse['result'], string> = {
 
 const PacketCycleView: React.FC<Props> = ({ chain, channel, sequence }) => {
     const { back, canGoBack, replace } = useNav();
+    const denoms = useDenomRegistry();
     const [cycle, setCycle] = useState<PacketCycleResponse | null>(null);
     const [loading, setLoading] = useState(true);
     const [failed, setFailed] = useState(false);
@@ -79,7 +81,8 @@ const PacketCycleView: React.FC<Props> = ({ chain, channel, sequence }) => {
         });
     }, [cycle, chain, channel, replace]);
 
-    const coin = cycle?.denom ? coinConfigForDenom(cycle.denom) : null;
+    const coin = cycle?.denom ? coinConfigForDenom(cycle.denom, denoms) : null;
+    const amount = coin && cycle?.amount ? formatCoinValue(Number(cycle.amount), coin) : null;
 
     return (
         <div className="w-full pt-5 flex flex-col gap-5">
@@ -143,17 +146,14 @@ const PacketCycleView: React.FC<Props> = ({ chain, channel, sequence }) => {
                                         Amount
                                     </span>
                                     <span className="text-sm">
-                                        {cycle.amount && coin ? (
-                                            <>
-                                                <span className="font-mono">
-                                                    {formatCoinAmount(
-                                                        Number(cycle.amount),
-                                                        coin.decimals,
-                                                        coin.minDecimals ?? 2,
-                                                    )}
-                                                </span>{' '}
+                                        {amount && coin ? (
+                                            <span title={amount.baseUnits ? BASE_UNITS_HINT : undefined}>
+                                                <span className="font-mono">{amount.text}</span>{' '}
                                                 {coin.symbol}
-                                            </>
+                                                {amount.baseUnits ? (
+                                                    <span className="text-muted-foreground"> base units</span>
+                                                ) : null}
+                                            </span>
                                         ) : (
                                             <span className="text-muted-foreground">not indexed</span>
                                         )}

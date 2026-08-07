@@ -3,6 +3,9 @@ import { coinConfigForDenom } from '@/lib/utils';
 
 type Props = {
     denom: string;
+    /** Passed rather than read from context so this stays usable in a row that
+     *  has already resolved the config it renders alongside. */
+    registry?: ReadonlyMap<string, { symbol: string; decimals: number }>;
     className?: string;
 };
 
@@ -18,8 +21,8 @@ type Props = {
  * been renamed or removed. Failing to the same placeholder keeps a missing
  * asset from ever showing as breakage.
  */
-export const DenomIcon: React.FC<Props> = ({ denom, className = 'w-5 h-5' }) => {
-    const coin = coinConfigForDenom(denom);
+export const DenomIcon: React.FC<Props> = ({ denom, registry, className = 'w-5 h-5' }) => {
+    const coin = coinConfigForDenom(denom, registry);
     const [failed, setFailed] = useState(false);
 
     if (!coin.icon || failed) {

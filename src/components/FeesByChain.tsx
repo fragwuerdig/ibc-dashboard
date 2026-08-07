@@ -3,7 +3,8 @@ import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { InfoTooltip } from './InfoTooltip';
 import LoadingAnimate from './LoadingAnimate';
 import { CHAINS } from '@/lib/config';
-import { coinConfigForDenom, formatNumber, formatUsd } from '@/lib/utils';
+import { BASE_UNITS_HINT, coinConfigForDenom, formatCoinValue, formatUsd } from '@/lib/utils';
+import { useDenomRegistry } from '@/providers/DenomRegistryProvider';
 import type { FeeTotalResponse } from '@/lib/queries';
 
 type Props = {
@@ -12,6 +13,7 @@ type Props = {
 };
 
 export const FeesByChain: React.FC<Props> = ({ totals, loading }) => {
+    const denoms = useDenomRegistry();
     // Every indexed chain is listed, including those with no spend for this
     // selection -- an absent row reads as "chain missing" rather than "no
     // activity", which are very different claims.
@@ -48,18 +50,19 @@ export const FeesByChain: React.FC<Props> = ({ totals, loading }) => {
                                     ) : (
                                         <div className="flex flex-col gap-1 pt-1">
                                             {rows.map((row) => {
-                                                const coin = coinConfigForDenom(row.denom);
+                                                const coin = coinConfigForDenom(row.denom, denoms);
+                                                const amount = formatCoinValue(Number(row.amount), coin);
                                                 return (
                                                     <div
                                                         key={row.denom}
                                                         className="flex flex-row items-baseline gap-2 flex-wrap"
                                                     >
-                                                        <span className="font-mono">
-                                                            {formatNumber(
-                                                                Number(row.amount),
-                                                                coin.decimals,
-                                                                coin.minDecimals ?? 2,
-                                                            )}
+                                                        <span
+                                                            className="font-mono"
+                                                            title={amount.baseUnits ? BASE_UNITS_HINT : undefined}
+                                                        >
+                                                            {amount.text}
+                                                            {amount.baseUnits ? ' base' : ''}
                                                         </span>
                                                         <span className="text-sm">{coin.symbol}</span>
                                                         <span className="text-sm text-muted-foreground">
