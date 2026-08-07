@@ -139,7 +139,12 @@ export const CHAINS: Record<string, ChainConfig> = {
   "columbus-5": {
     name: "Terra Classic",
     icon: "/chains/columbus-5.svg",
-    explorerUrlTxLookup: "https://finder.terraclassic.community/mainnet/tx/",
+    // The path segment selects the chain by ID, not by network: the finder is
+    // multi-chain now and resolves it against hexxagon's chain registry. A
+    // literal "mainnet" matches nothing there and falls back to the first
+    // mainnet entry in the registry -- Allora -- so the tx is looked up on the
+    // wrong chain and comes back missing.
+    explorerUrlTxLookup: "https://finder.terraclassic.community/columbus-5/tx/",
     avgBlockSeconds: 6,
   },
   "osmosis-1": {
