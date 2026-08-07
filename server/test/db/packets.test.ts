@@ -214,6 +214,92 @@ describe('readPacketCycle', () => {
     expect(hop(cycle.hops, 'receive').fee).toBeNull();
   });
 
+  it('does not call a receive pending on an acknowledged packet', async () => {
+    // The acknowledgement is written on the source chain in response to what
+    // the destination did, so it cannot exist without a receive. Reporting the
+    // receive as still coming contradicts the packet's own status.
+    await write(async (client) => {
+      await insertSends(client, [makeSend('columbus-5', { sequence: '31' })]);
+      await insertLegs(client, [
+        makeLeg('columbus-5', 'acknowledge', { sequence: '31', relayer: 'terra1relayer' }),
+      ]);
+    });
+
+    const cycle = (await readPacketCycle(pool, 'columbus-5', 'channel-1', '31'))!;
+
+    expect(cycle.result).toBe('acknowledged');
+    expect(hop(cycle.hops, 'receive').state).toBe('not_indexed');
+    expect(hop(cycle.hops, 'receive').reason).not.toMatch(/waiting/i);
+  });
+
+  it('does not read another chain pair sharing the same channel numbers', async () => {
+    // Channel numbers are unique to a chain and not beyond it. Osmosis
+    // channel-0 pairs with the Cosmos Hub's channel-141, and an unrelated
+    // chain can pair its own channel-0 with an Axelar channel-141. Matching on
+    // the channel columns alone reported the wrong destination for a transfer
+    // whose real destination is not indexed at all.
+    await write(async (client) => {
+      await insertSends(client, [
+        makeSend('osmosis-1', {
+          sequence: '4597516',
+          srcChannel: 'channel-0',
+          dstChannel: 'channel-141',
+        }),
+      ]);
+      await insertLegs(client, [
+        makeLeg('osmosis-1', 'acknowledge', {
+          sequence: '4597516',
+          srcChannel: 'channel-0',
+          dstChannel: 'channel-141',
+        }),
+        // The decoy: a different pair that happens to use the same numbers.
+        makeLeg('axelar-dojo-1', 'receive', {
+          sequence: '99',
+          srcChannel: 'channel-0',
+          dstChannel: 'channel-141',
+        }),
+      ]);
+      await insertSends(client, [
+        makeSend('noble-1', { sequence: '99', srcChannel: 'channel-0', dstChannel: 'channel-141' }),
+      ]);
+      await rebuildChannelPeers(client);
+    });
+
+    const cycle = (await readPacketCycle(pool, 'osmosis-1', 'channel-0', '4597516'))!;
+
+    expect(cycle.srcChain).toBe('osmosis-1');
+    // The Cosmos Hub is not indexed, so the honest answer is that we do not
+    // know -- not the chain that happens to share the channel numbers.
+    expect(cycle.dstChain).toBeNull();
+    expect(hop(cycle.hops, 'receive').chainId).toBeNull();
+  });
+
+  it('resolves the source chain from the correct pair when seen from the destination', async () => {
+    await write(async (client) => {
+      await insertSends(client, [
+        makeSend('noble-1', { sequence: '99', srcChannel: 'channel-0', dstChannel: 'channel-141' }),
+      ]);
+      await insertLegs(client, [
+        makeLeg('axelar-dojo-1', 'receive', {
+          sequence: '99',
+          srcChannel: 'channel-0',
+          dstChannel: 'channel-141',
+        }),
+        makeLeg('osmosis-1', 'acknowledge', {
+          sequence: '4597516',
+          srcChannel: 'channel-0',
+          dstChannel: 'channel-141',
+        }),
+      ]);
+      await rebuildChannelPeers(client);
+    });
+
+    const cycle = (await readPacketCycle(pool, 'axelar-dojo-1', 'channel-141', '99'))!;
+
+    expect(cycle.srcChain).toBe('noble-1');
+    expect(cycle.dstChain).toBe('axelar-dojo-1');
+  });
+
   it('returns null for a packet with no send and no leg', async () => {
     expect(await readPacketCycle(pool, 'columbus-5', 'channel-1', '1')).toBeNull();
   });

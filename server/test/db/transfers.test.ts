@@ -241,6 +241,51 @@ describe('correlation', () => {
     expect(batch).toEqual(incremental);
   });
 
+  it('does not learn a peer from another chain pair sharing channel numbers', async () => {
+    // Channel numbers are unique to their chain and not beyond it. Osmosis
+    // channel-0 pairs with the Cosmos Hub's channel-141; Noble's own channel-0
+    // pairs with an Axelar channel-141. Pairing on the channel columns alone
+    // once made every Osmosis-to-Hub transfer claim Axelar as its destination.
+    await ingest(
+      [
+        makeSend('osmosis-1', { sequence: '4597516', srcChannel: 'channel-0', dstChannel: 'channel-141' }),
+        makeSend('noble-1', { sequence: '99', srcChannel: 'channel-0', dstChannel: 'channel-141' }),
+      ],
+      [
+        makeLeg('osmosis-1', 'acknowledge', { sequence: '4597516', srcChannel: 'channel-0', dstChannel: 'channel-141' }),
+        makeLeg('axelar-dojo-1', 'receive', { sequence: '99', srcChannel: 'channel-0', dstChannel: 'channel-141' }),
+      ],
+    );
+    await refreshTopology();
+
+    const { rows } = await pool.query<{ src_chain: string; dst_chain: string }>(
+      'SELECT src_chain, dst_chain FROM channel_peers ORDER BY src_chain',
+    );
+
+    // Only Noble's pair is evidenced by a packet. The Hub is not indexed, so
+    // Osmosis channel-0 has no peer at all -- which is the honest answer.
+    expect(rows).toEqual([{ src_chain: 'noble-1', dst_chain: 'axelar-dojo-1' }]);
+
+    const osmosis = (await transfers()).find((r) => r.from_chain === 'osmosis-1');
+    expect(osmosis?.to_chain).toBeNull();
+  });
+
+  it('drops a peer mapping that later evidence contradicts', async () => {
+    await ingest(
+      [makeSend('columbus-5', { sequence: '60', srcChannel: 'channel-9' })],
+      [makeLeg('osmosis-1', 'receive', { sequence: '60', srcChannel: 'channel-9' })],
+    );
+    await refreshTopology();
+    expect((await pool.query('SELECT 1 FROM channel_peers')).rowCount).toBe(1);
+
+    // The evidence goes away -- a re-derive that has not reached those heights
+    // yet, say. A mapping nothing supports must not survive as a fact.
+    await pool.query('TRUNCATE relay_legs');
+    await refreshTopology();
+
+    expect((await pool.query('SELECT 1 FROM channel_peers')).rowCount).toBe(0);
+  });
+
   it('repairs a transfer left unresolved by topology that was not yet known', async () => {
     // A timeout on a channel nothing else has traversed yet: no receive leg
     // exists to name the destination, and channel_peers cannot supply it

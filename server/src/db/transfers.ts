@@ -17,27 +17,49 @@ import type { DbClient } from './pool.js';
 /**
  * Channel topology, learned by pairing receive legs with sends.
  *
- * Both sides are reduced to their distinct channel endpoints before they meet.
- * Joining the raw tables instead is a cartesian product: the join key is the
- * four channel columns with no `sequence` predicate, so a channel carrying N
- * legs and M sends materialises N*M rows only to collapse them back to one.
- * That grows with the square of what is indexed, which is why this used to get
- * slower every day it ran. Deduplicated first, each side is a few dozen rows.
+ * The pairing must be per packet. Channel numbers are unique to their chain and
+ * not beyond it, so `channel-0 -> channel-141` names Osmosis to the Cosmos Hub
+ * and, elsewhere, an entirely different pair. Matching on the four channel
+ * columns alone pairs a send with a receive that belongs to some other chain's
+ * traffic, and the mapping then reports a destination the packet never went to
+ * -- 717 of a thousand Osmosis transfers once claimed Axelar as their
+ * destination when they had gone to the Hub, which this dashboard does not
+ * index at all.
+ *
+ * Adding `sequence` to the join is what makes two rows the same packet. It also
+ * removes the cartesian product the previous shape was written to avoid: with
+ * no sequence predicate a channel carrying N legs and M sends materialises N*M
+ * rows only to collapse them to one. Here the distinct send-side endpoints are
+ * a few dozen rows, and each looks for a single confirming packet.
+ *
+ * Rows are replaced rather than merged, because a wrong mapping has to be able
+ * to disappear. Both statements run in the caller's transaction, so no reader
+ * sees the table empty.
  */
 export async function rebuildChannelPeers(client: DbClient): Promise<number> {
+  await client.query('DELETE FROM channel_peers');
   const { rowCount } = await client.query(
     `INSERT INTO channel_peers (src_chain, src_port, src_channel, dst_port, dst_channel, dst_chain)
-     SELECT s.src_chain, l.src_port, l.src_channel, l.dst_port, l.dst_channel, l.chain_id
+     SELECT p.src_chain, p.src_port, p.src_channel, p.dst_port, p.dst_channel, peer.chain_id
      FROM (
-       SELECT DISTINCT src_port, src_channel, dst_port, dst_channel, chain_id
-       FROM relay_legs WHERE leg_type = 'receive'
-     ) l
-     JOIN (
-       SELECT DISTINCT src_port, src_channel, dst_port, dst_channel, src_chain
+       SELECT DISTINCT src_chain, src_port, src_channel, dst_port, dst_channel
        FROM packet_sends
-     ) s
-       ON s.src_port = l.src_port AND s.src_channel = l.src_channel
-      AND s.dst_port = l.dst_port AND s.dst_channel = l.dst_channel
+     ) p
+     CROSS JOIN LATERAL (
+       -- One confirming packet is enough to name the far end, so this stops at
+       -- the first hit rather than correlating a channel's whole history.
+       SELECT l.chain_id
+       FROM packet_sends s
+       JOIN relay_legs l
+         ON l.leg_type = 'receive'
+        AND l.src_port = s.src_port AND l.src_channel = s.src_channel
+        AND l.dst_port = s.dst_port AND l.dst_channel = s.dst_channel
+        AND l.sequence = s.sequence
+       WHERE s.src_chain = p.src_chain
+         AND s.src_port = p.src_port AND s.src_channel = p.src_channel
+         AND s.dst_port = p.dst_port AND s.dst_channel = p.dst_channel
+       LIMIT 1
+     ) peer
      ON CONFLICT DO NOTHING`,
   );
   return rowCount ?? 0;

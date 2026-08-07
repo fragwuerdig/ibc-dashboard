@@ -146,23 +146,43 @@ async function resolveKey(
   return asDestination.rows[0] ?? null;
 }
 
-/** The source chain of a packet seen only from its destination end. */
-async function peerSourceChain(pool: DbPool, key: PacketKey): Promise<string | null> {
+/**
+ * The other end of a channel pair, for a packet seen from one end only.
+ *
+ * Both lookups pin the end that is already known, because a channel number is
+ * unique to its chain and not beyond it: `channel-0 -> channel-141` is Osmosis
+ * to the Cosmos Hub, and is also some other pair entirely. Matching on the four
+ * channel columns alone returns whichever row came first, which is how a
+ * transfer to the Hub came to report Axelar as its destination. The primary key
+ * of `channel_peers` includes the chain for exactly this reason, and the
+ * transfer derive in `transfers.ts` has always joined on all of it.
+ */
+async function peerSourceChain(
+  pool: DbPool,
+  key: PacketKey,
+  dstChain: string,
+): Promise<string | null> {
   const { rows } = await pool.query<{ src_chain: string }>(
     `SELECT src_chain FROM channel_peers
      WHERE src_port = $1 AND src_channel = $2 AND dst_port = $3 AND dst_channel = $4
+       AND dst_chain = $5
      LIMIT 1`,
-    [key.srcPort, key.srcChannel, key.dstPort, key.dstChannel],
+    [key.srcPort, key.srcChannel, key.dstPort, key.dstChannel, dstChain],
   );
   return rows[0]?.src_chain ?? null;
 }
 
-async function peerDestinationChain(pool: DbPool, key: PacketKey): Promise<string | null> {
+async function peerDestinationChain(
+  pool: DbPool,
+  key: PacketKey,
+  srcChain: string,
+): Promise<string | null> {
   const { rows } = await pool.query<{ dst_chain: string }>(
     `SELECT dst_chain FROM channel_peers
      WHERE src_port = $1 AND src_channel = $2 AND dst_port = $3 AND dst_channel = $4
+       AND src_chain = $5
      LIMIT 1`,
-    [key.srcPort, key.srcChannel, key.dstPort, key.dstChannel],
+    [key.srcPort, key.srcChannel, key.dstPort, key.dstChannel, srcChain],
   );
   return rows[0]?.dst_chain ?? null;
 }
@@ -188,12 +208,16 @@ export async function readPacketCycle(
   const acknowledge = leg('acknowledge');
   const timeout = leg('timeout');
 
+  // Resolved in this order so each lookup has an end to pin: a receive leg
+  // names the destination outright, and everything else names the source.
+  const observedDst = receive?.chain_id ?? null;
   const srcChain =
     send?.src_chain ??
     acknowledge?.chain_id ??
     timeout?.chain_id ??
-    (await peerSourceChain(pool, key));
-  const dstChain = receive?.chain_id ?? (await peerDestinationChain(pool, key));
+    (observedDst ? await peerSourceChain(pool, key, observedDst) : null);
+  const dstChain =
+    observedDst ?? (srcChain ? await peerDestinationChain(pool, key, srcChain) : null);
 
   const result: PacketResult = timeout
     ? 'timedout'
@@ -275,6 +299,27 @@ function receiveHop(
       time: receive.time,
       signer: receive.relayer,
       fee: receive.fee,
+    };
+  }
+
+  // A packet cannot be acknowledged without having been received: the
+  // acknowledgement is written on the source chain in response to what the
+  // destination did. So an acknowledged packet with no receive leg means the
+  // receive is missing from the index, not that it is still coming. Calling
+  // that "pending" contradicts the status shown one line above it.
+  if (result === 'acknowledged') {
+    return {
+      ...base,
+      state: 'not_indexed',
+      reason: dstChain
+        ? 'The acknowledgement proves this happened, but the receive is not indexed'
+        : 'The destination chain is outside the chains this dashboard indexes',
+      chainId: dstChain,
+      txHash: null,
+      height: null,
+      time: null,
+      signer: null,
+      fee: null,
     };
   }
 
