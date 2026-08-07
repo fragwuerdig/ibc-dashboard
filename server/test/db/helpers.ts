@@ -18,7 +18,7 @@ export async function setupDb(): Promise<DbPool> {
 
 export async function truncateAll(pool: DbPool): Promise<void> {
   await pool.query(
-    'TRUNCATE relay_legs, packet_sends, transfers, daily_leg_counts, chain_cursors, channel_peers, ingest_gaps, relay_txs, daily_relay_fees, denom_prices',
+    'TRUNCATE relay_legs, packet_sends, transfers, daily_leg_counts, chain_cursors, channel_peers, ingest_gaps, relay_txs, daily_relay_fees, denom_prices, transfer_txs',
   );
 }
 

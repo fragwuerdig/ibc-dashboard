@@ -8,6 +8,7 @@ import { attachTimes, insertLegs, insertSends } from '../db/legs.js';
 import { withTransaction, type DbPool } from '../db/pool.js';
 import { bumpFeeRollups, bumpRollups } from '../db/rollups.js';
 import { deriveTransfersForKeys, deriveUnresolvedTransfers, rebuildChannelPeers } from '../db/transfers.js';
+import { insertTransferFees } from '../db/transferFees.js';
 import { logger } from '../log.js';
 import { listSegments, readSegment } from '../archive/reader.js';
 import type { HeightRange } from '../archive/paths.js';
@@ -180,6 +181,10 @@ async function deriveSegment(
   const legs = attachTimes(decoded.flatMap((d) => d.legs), times);
   const sends = attachTimes(decoded.flatMap((d) => d.sends), times);
   const fees = attachTimes(decoded.flatMap((d) => (d.fee ? [d.fee] : [])), times);
+  const senderFees = attachTimes(
+    decoded.flatMap((d) => (d.senderFee ? [d.senderFee] : [])),
+    times,
+  );
 
   // The cursor commits with the rows, so a crash re-derives the segment rather
   // than skipping it. Re-deriving is free: every insert conflicts and only
@@ -192,6 +197,9 @@ async function deriveSegment(
     if (fees.length > 0) {
       await bumpFeeRollups(dbClient, await insertFees(dbClient, fees));
     }
+    // No rollup: sender fees are never aggregated, which is what keeps them out
+    // of every figure that reports relaying cost.
+    if (senderFees.length > 0) await insertTransferFees(dbClient, senderFees);
     if (legs.length > 0 || sends.length > 0) {
       const keys: PacketKey[] = [...legs, ...sends];
       await deriveTransfersForKeys(dbClient, keys);

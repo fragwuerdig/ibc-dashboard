@@ -40,6 +40,31 @@ Ranges that could not be ingested are recorded in `ingest_gaps` rather than
 skipped silently — a gap is otherwise indistinguishable from a quiet period
 once the cursor has moved past it.
 
+## Re-deriving from the archive
+
+Every table Postgres serves is derived from the archive, so a field nobody
+thought to extract earlier is recovered by replaying it — no chain is
+re-crawled, and nothing depends on retention that has since moved on.
+
+Delete the chain's `derive` cursor and let the derive loop walk the archive
+again:
+
+    DELETE FROM chain_cursors WHERE chain_id = 'columbus-5' AND phase = 'derive';
+
+(`resetCursor` in `src/db/cursors.ts` is the same statement from code. Note the
+cursor cannot be *rewound* by writing a lower height — `writeCursor` advances
+with `GREATEST` — which is why the row is deleted.)
+
+Replaying is safe rather than merely tolerable: every write on the derive path
+conflicts instead of duplicating, and rollups only move for rows that were
+genuinely new, so a segment derived twice leaves identical totals. `test/ingest/
+derive.test.ts` asserts that end to end. It is also safe to interrupt — the
+cursor commits with each segment's rows, so a restart resumes at the last
+completed segment.
+
+The cost is time, not risk: a full replay re-reads every archived segment for
+that chain. Measure one chain before resetting all four.
+
 ## Local development
 
 ```bash

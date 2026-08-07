@@ -56,6 +56,28 @@ export async function writeProgress(
   );
 }
 
+/**
+ * Sends a phase back to the start of what the archive holds.
+ *
+ * Deletes the row rather than zeroing `last_height`, for two reasons. Zeroing
+ * would not work: `writeCursor` advances with `GREATEST`, so a cursor can never
+ * be moved backwards by writing to it. And derivation reads a missing cursor as
+ * "begin at the first archived segment", where it would read zero as a position
+ * before that segment and stop, waiting for capture to fill a hole that does
+ * not exist. The coverage bounds the row also carried are rewritten by the next
+ * `writeProgress`, which runs at the top of every derive pass.
+ *
+ * Only meaningful for `derive`: it rebuilds from the archive, so replaying it
+ * is free. Resetting `capture` would re-crawl chains that have since pruned.
+ */
+export async function resetCursor(
+  db: DbPool | DbClient,
+  chainId: string,
+  phase: CursorPhase,
+): Promise<void> {
+  await db.query('DELETE FROM chain_cursors WHERE chain_id = $1 AND phase = $2', [chainId, phase]);
+}
+
 export async function writeCursor(
   db: DbPool | DbClient,
   chainId: string,

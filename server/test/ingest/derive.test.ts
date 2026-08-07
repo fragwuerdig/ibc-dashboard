@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import type { ChainConfig } from '../../src/config/chains.js';
 import { loadConfig } from '../../src/config/env.js';
-import { readCursor, writeCursor } from '../../src/db/cursors.js';
+import { readCursor, resetCursor, writeCursor } from '../../src/db/cursors.js';
 import { recordGap } from '../../src/db/gaps.js';
 import type { DbPool } from '../../src/db/pool.js';
 import { openSegment } from '../../src/archive/writer.js';
@@ -92,6 +92,38 @@ function batchedTx(hash: string, height: number) {
   };
 }
 
+/** A user starting a transfer: the sender pays, and nothing is relayed. */
+function sendTx(hash: string, height: number, sequence: string, fee = '4500000uluna') {
+  return {
+    hash,
+    height: String(height),
+    tx_result: {
+      code: 0,
+      events: [
+        { type: 'tx', attributes: attrs({ fee, fee_payer: 'terra1sender' }) },
+        { type: 'message', attributes: attrs({ msg_index: '0', action: '/ibc.applications.transfer.v1.MsgTransfer', sender: 'terra1sender' }) },
+        {
+          type: 'send_packet',
+          attributes: attrs({
+            msg_index: '0',
+            packet_sequence: sequence,
+            packet_src_port: 'transfer',
+            packet_src_channel: 'channel-1',
+            packet_dst_port: 'transfer',
+            packet_dst_channel: 'channel-72',
+            packet_data: JSON.stringify({
+              denom: 'uluna',
+              amount: '1000000',
+              sender: 'terra1sender',
+              receiver: 'osmo1receiver',
+            }),
+          }),
+        },
+      ],
+    },
+  };
+}
+
 async function archive(range: { minHeight: number; maxHeight: number }, txs: unknown[]) {
   const segment = await openSegment(root, 'columbus-5', range);
   for (const tx of txs) {
@@ -110,7 +142,10 @@ async function counts() {
             (SELECT COUNT(*) FROM relay_txs)::int        AS txs,
             (SELECT COUNT(*) FROM daily_leg_counts)::int AS leg_buckets,
             (SELECT COALESCE(SUM(leg_count),0) FROM daily_leg_counts)::int AS leg_total,
-            (SELECT COALESCE(SUM(amount),0)::text FROM daily_relay_fees)   AS fee_total`,
+            (SELECT COALESCE(SUM(amount),0)::text FROM daily_relay_fees)   AS fee_total,
+            (SELECT COUNT(*) FROM packet_sends)::int    AS sends,
+            (SELECT COUNT(*) FROM transfer_txs)::int    AS sender_txs,
+            (SELECT COUNT(*) FROM transfers)::int       AS transfers`,
   );
   return rows[0];
 }
@@ -133,18 +168,89 @@ describe('deriveAvailable', () => {
     expect(await counts()).toMatchObject({ legs: 2, txs: 1, fee_total: '50432' });
   });
 
+  it('separates the sender fee from the relayer fee in one segment', async () => {
+    await archive({ minHeight: 1000, maxHeight: 2000 }, [
+      sendTx('SEND', 1400, '1'),
+      relayTx('RELAY', 1500, '1'),
+    ]);
+    await writeCursor(pool, 'columbus-5', 'capture', 2000);
+    await deriveAvailable(chain, deps());
+
+    // One row in each table, and the relaying total carries only the relayer's
+    // fee -- the sender's 4500000uluna is nowhere in it.
+    expect(await counts()).toMatchObject({
+      txs: 1,
+      sender_txs: 1,
+      fee_total: '18452874',
+    });
+
+    const { rows } = await pool.query<{ payer: string; fee: Array<{ amount: string }> }>(
+      'SELECT payer, fee FROM transfer_txs',
+    );
+    expect(rows[0]).toMatchObject({ payer: 'terra1sender' });
+    expect(rows[0]!.fee).toEqual([{ denom: 'uluna', amount: '4500000' }]);
+  });
+
   it('is idempotent: re-deriving changes no rows and no totals', async () => {
-    await archive({ minHeight: 1000, maxHeight: 2000 }, [relayTx('AAA', 1500, '1')]);
+    await archive({ minHeight: 1000, maxHeight: 2000 }, [
+      sendTx('SEND', 1400, '1'),
+      relayTx('AAA', 1500, '1'),
+    ]);
     await writeCursor(pool, 'columbus-5', 'capture', 2000);
 
     await deriveAvailable(chain, deps());
     const first = await counts();
 
-    // Rewind the cursor so the same segment is processed again.
-    await pool.query("DELETE FROM chain_cursors WHERE phase = 'derive'");
+    await resetCursor(pool, 'columbus-5', 'derive');
     await deriveAvailable(chain, deps());
 
     expect(await counts()).toEqual(first);
+  });
+
+  it('recovers sender fees a previous derive never captured', async () => {
+    // The backfill in one test: history derived without sender fees, then
+    // replayed from the archive to fill them in, leaving everything else alone.
+    await archive({ minHeight: 1000, maxHeight: 2000 }, [
+      sendTx('SEND', 1400, '1'),
+      relayTx('AAA', 1500, '1'),
+    ]);
+    await writeCursor(pool, 'columbus-5', 'capture', 2000);
+    await deriveAvailable(chain, deps());
+
+    await pool.query('DELETE FROM transfer_txs');
+    const without = await counts();
+    expect(without.sender_txs).toBe(0);
+
+    await resetCursor(pool, 'columbus-5', 'derive');
+    await deriveAvailable(chain, deps());
+
+    const after = await counts();
+    expect(after.sender_txs).toBe(1);
+    expect(after).toMatchObject({
+      legs: without.legs,
+      txs: without.txs,
+      sends: without.sends,
+      transfers: without.transfers,
+      leg_total: without.leg_total,
+      fee_total: without.fee_total,
+    });
+  });
+
+  it('resumes a replay that was interrupted part-way', async () => {
+    await archive({ minHeight: 1000, maxHeight: 2000 }, [sendTx('SEND1', 1400, '1')]);
+    await archive({ minHeight: 2000, maxHeight: 3000 }, [sendTx('SEND2', 2400, '2')]);
+    await writeCursor(pool, 'columbus-5', 'capture', 3000);
+    await deriveAvailable(chain, deps());
+    const first = await counts();
+
+    // Interrupted after the first segment: the cursor commits per segment, so
+    // resuming derives the rest exactly once.
+    await pool.query('DELETE FROM transfer_txs');
+    await resetCursor(pool, 'columbus-5', 'derive');
+    await writeCursor(pool, 'columbus-5', 'derive', 2000);
+    await deriveAvailable(chain, deps());
+
+    expect(await counts()).toMatchObject({ sender_txs: 1, sends: first.sends });
   });
 
   it('stops at the capture cursor rather than deriving unarchived heights', async () => {
