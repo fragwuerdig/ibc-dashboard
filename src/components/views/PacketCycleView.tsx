@@ -102,9 +102,14 @@ const PacketCycleView: React.FC<Props> = ({ chain, channel, sequence }) => {
                     {loading ? (
                         <LoadingAnimate className="min-h-60" />
                     ) : failed ? (
-                        <p className="py-10 text-center text-muted-foreground">
-                            The packet could not be loaded. The API may be unreachable.
-                        </p>
+                        <div className="py-10 flex flex-col items-center gap-2 text-center">
+                            <p className="font-semibold">This packet could not be loaded</p>
+                            <p className="text-sm text-muted-foreground">
+                                The API did not answer with a cycle. It may be unreachable, or it
+                                may be a version that does not serve packet lookups yet. This is
+                                not a statement about whether the packet exists.
+                            </p>
+                        </div>
                     ) : !cycle ? (
                         <div className="py-10 flex flex-col items-center gap-2 text-center">
                             <p className="font-semibold">No packet indexed here</p>

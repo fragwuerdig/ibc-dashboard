@@ -86,6 +86,14 @@ export class HttpError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /**
+     * A stable identifier for callers that must act on *which* failure this is.
+     * The server answers 404 for an unknown route too, so a client cannot tell
+     * "this packet is not indexed" from "this deployment has no packet
+     * endpoint" by status alone -- and guessing wrong makes the page claim a
+     * packet does not exist when the API simply predates the feature.
+     */
+    readonly code?: string,
   ) {
     super(message);
     this.name = 'HttpError';

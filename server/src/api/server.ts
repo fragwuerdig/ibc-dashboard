@@ -84,7 +84,10 @@ export function createApiServer(pool: DbPool, config: AppConfig): Server {
         // A status the handler chose is an answer, not a failure: logging it as
         // an error would make a mistyped URL look like a broken server.
         if (error instanceof HttpError) {
-          send(res, error.status, { error: error.message });
+          send(res, error.status, {
+            error: error.message,
+            ...(error.code ? { code: error.code } : {}),
+          });
           return;
         }
         logger.error('request failed', {

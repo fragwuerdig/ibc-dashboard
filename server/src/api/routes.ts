@@ -316,6 +316,12 @@ export async function getPacket(pool: DbPool, query: URLSearchParams): Promise<P
   const sequence = parseSequence(query.get('sequence'));
 
   const cycle = await readPacketCycle(pool, chain, channel, sequence);
-  if (!cycle) throw new HttpError(404, 'no packet indexed for this chain, channel, and sequence');
+  if (!cycle) {
+    throw new HttpError(
+      404,
+      'no packet indexed for this chain, channel, and sequence',
+      'packet_not_found',
+    );
+  }
   return cycle;
 }

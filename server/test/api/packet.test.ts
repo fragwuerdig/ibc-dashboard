@@ -72,7 +72,17 @@ describe('GET /api/v1/packet', () => {
 
     expect(status).toBe(404);
     expect(body.error).toMatch(/no packet indexed/);
+    expect(body.code).toBe('packet_not_found');
     expect(body.hops).toBeUndefined();
+  });
+
+  it('does not mark an unknown route as a missing packet', async () => {
+    // Both answer 404. A client that cannot tell them apart reports "no such
+    // packet" when talking to an API that predates this endpoint.
+    const { status, body } = await get('/api/v1/no_such_route');
+
+    expect(status).toBe(404);
+    expect(body.code).toBeUndefined();
   });
 
   it('rejects a missing sequence', async () => {

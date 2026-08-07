@@ -217,7 +217,11 @@ export async function fetchPacketCycle(
         });
         return response.data as PacketCycleResponse;
     } catch (error) {
-        if (axios.isAxiosError(error) && error.response?.status === 404) return null;
+        // Only the endpoint's own not-found counts. A bare 404 also means the
+        // API has no packet route at all -- an older deployment -- and reading
+        // that as "no such packet" would state as fact something never checked.
+        const body = axios.isAxiosError(error) ? error.response?.data : undefined;
+        if (body && typeof body === 'object' && body.code === 'packet_not_found') return null;
         throw error;
     }
 }
