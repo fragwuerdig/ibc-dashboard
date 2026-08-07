@@ -15,6 +15,14 @@ type Props = {
     sequence: string;
 };
 
+/** Whether a chain and channel name either end of a cycle already loaded. */
+function describesSameEnd(cycle: PacketCycleResponse, chain: string, channel: string): boolean {
+    return (
+        (cycle.srcChain === chain && cycle.srcChannel === channel) ||
+        (cycle.dstChain === chain && cycle.dstChannel === channel)
+    );
+}
+
 const RESULT_LABEL: Record<PacketCycleResponse['result'], string> = {
     acknowledged: 'Acknowledged',
     timedout: 'Timed out',
@@ -28,6 +36,11 @@ const PacketCycleView: React.FC<Props> = ({ chain, channel, sequence }) => {
     const [failed, setFailed] = useState(false);
 
     useEffect(() => {
+        // Normalizing the URL to the source end changes these props, and the
+        // packet already in hand is the one they now name -- refetching it
+        // would flash the spinner for a result nobody is waiting on.
+        if (cycle && cycle.sequence === sequence && describesSameEnd(cycle, chain, channel)) return;
+
         let cancelled = false;
         setLoading(true);
         setFailed(false);
@@ -47,6 +60,9 @@ const PacketCycleView: React.FC<Props> = ({ chain, channel, sequence }) => {
         return () => {
             cancelled = true;
         };
+        // `cycle` is read to decide whether a fetch is needed at all, not to
+        // trigger one -- adding it here would refetch on every result.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [chain, channel, sequence]);
 
     // A packet reached from its destination end has a second URL for the same
