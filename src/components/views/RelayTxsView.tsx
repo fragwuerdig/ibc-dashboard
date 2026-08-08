@@ -10,11 +10,11 @@ const RelayTxsView: React.FC = () => {
             <div className='w-full'>
                 <RelayerSelector />
             </div>
-            <div className='w-full flex flex-row gap-5'>
-                <div className='flex-3'>
+            <div className='w-full flex flex-col lg:flex-row gap-5'>
+                <div className='lg:flex-3'>
                     <BinnedTransactions />
                 </div>
-                <div className='flex-1'>
+                <div className='lg:flex-1'>
                     <TransactionTypesPies />
                 </div>
             </div>

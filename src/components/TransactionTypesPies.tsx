@@ -78,7 +78,7 @@ export default function TransactionTypesPies() {
         >
           {data.map(d => (
             <div key={d.id} style={{ textAlign: 'center' }}>
-              <div style={{ width: 80, height: 80, margin: '0 auto' }}>
+              <div style={{ width: 120, height: 120, margin: '0 auto' }}>
                 <ResponsivePie
                   data={donutData(d)}
                   {...pieProps}
@@ -88,7 +88,7 @@ export default function TransactionTypesPies() {
                       y={centerY}
                       textAnchor="middle"
                       dominantBaseline="central"
-                      style={{ fontSize: '14px', fontWeight: 'bold', fill: 'var(--foreground)' }}
+                      style={{ fontSize: '15px', fontWeight: 'bold', fill: 'var(--foreground)' }}
                     >
                       {d.value}%
                     </text>

@@ -68,8 +68,8 @@ export const BinnedTransactions: React.FC<BinnedChartProps> = () => {
                     <InfoTooltip info="Relaying performance. Number of daily relaying transactions (PacketReceive, PacketAcknowledgement, PacketTimeout) performed by the selected relayer for the last 30 days." />
                 </CardTitle>
             </CardHeader>
-            <CardContent className=''>
-                {loading ? <LoadingAnimate className="min-h-80" /> : <div style={{ height: 400 }}>
+            <CardContent className='flex flex-1 flex-col'>
+                {loading ? <LoadingAnimate className="min-h-80 flex-1" /> : <div className='flex-1 min-h-[400px]'>
                     <svg width="0" height="0">
                         <defs>
                             <linearGradient id="grayGradient" x1="0" y1="0" x2="0" y2="1">
